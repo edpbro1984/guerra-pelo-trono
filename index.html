@@ -627,7 +627,7 @@ sync();
    Ajuste aqui comandos, presentes, tempos e força das tropas.
    ===================================================================== */
 const CONFIG={
-  partidaSeg:300,            // duração de cada rodada (5 min)
+  partidaSeg:480,            // duração de cada rodada (8 min)
   dominioSeg:75,             // segurar a bandeira do centro sem parar por isso = vitória por domínio
   bossEm:[80,200],           // segundos da partida em que o Boss entra
   guiaCadaSeg:40,            // guia de comandos aparece a cada 40 s…
@@ -653,7 +653,7 @@ const CONFIG={
              'perfume':'medio','doughnut':'medio','donut':'medio','hand hearts':'medio',
              'galaxy':'pesado','lion':'pesado','universe':'pesado','dragon flower':'pesado','rosa-dragão':'pesado'}
   },
-  curtidas:{tropaACada:40},   // a cada 40 curtidas de um reino sai um guerreiro bônus
+  curtidas:{tropaACada:40,evoluiACada:50},   // …e a cada 50 curtidas de um jogador o soldado dele evolui um nível   // a cada 40 curtidas de um reino sai um guerreiro bônus
   bots:{eventoSeg:[22,40]}     // sem jogadores: os bots "mandam presentes" nesse intervalo para mostrar tudo
 };
 
@@ -824,6 +824,7 @@ function hit(v,dmg,src){if(!v.alive)return;v.hp-=dmg;v.hitT=.15;
 function damageThrone(t,dmg,src){const T=TEAMS[t];if(!T.alive)return;T.hp-=dmg;T.lastHit=G.t;
   if(src&&src.team>=0)TEAMS[src.team].thrDmg+=dmg;if(src&&src.player)src.player.dmg+=dmg;
   if(T.hp<T.max*.5&&!T.warned50){T.warned50=true;announce('⚠️ Trono '+T.nome+' em perigo!',T.css,2.2);sfx('alert');camEvent(T.bx,T.bz,3,'trono');}
+  else if(T.hp<T.max*.25&&!T.warned25){T.warned25=true;announce('🔥 Trono '+T.nome+' quase caindo!',T.css,2.2);sfx('alert');camEvent(T.bx,T.bz,4,'trono25');}
   else if(G.t-T.lastAlert>14){T.lastAlert=G.t;sfx('alert');showDanger(t);}
   if(T.hp<=0){T.hp=0;throneFall(t,src);}}
 function throneFall(t,src){const T=TEAMS[t];T.alive=false;T.fallT=G.t;
@@ -911,10 +912,12 @@ const G={t:0,phase:'jogo',endAt:0,flag:{owner:-1,prog:[0,0,0,0],hold:0,holdT:0},
 function resetMatch(){
   for(const u of units)u.alive=false;units.length=0;projs.length=0;parts.length=0;
   for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,
-    warned50:false,lastAlert:0,lastHit:-99,fallT:0,bossPts:0});}
+    warned50:false,warned25:false,lastAlert:0,lastHit:-99,fallT:0,bossPts:0});}
   nextAmbush=rnd(44,64);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),guideAt:8,intensity:0});
   G.flag={owner:-1,prog:[0,0,0,0],hold:0,holdT:0};
-  for(const id in G.players){const p=G.players[id];p.hero=null;p.respawn=0;p.dmg=0;p.kills=0;p.lvl=0;}
+  // fim da partida: ninguém é recolocado sozinho; cada um entra de novo na próxima
+  for(const id in G.players){const p=G.players[id];if(p.hero)p.hero.alive=false;}
+  for(const id in G.players)delete G.players[id];updCount();
   for(const T of TEAMS)for(let k=0;k<4;k++)spawn(k%3===2?'arqueiro':'guerreiro',T.i,{mission:'centro'});
   $('end').hidden=true;announce('⚔️ Rodada '+G.round+' · Guerra pelo Trono!','#ffd86a',2.5);sfx('horn');
 }
@@ -926,10 +929,11 @@ function tickGame(dt){
   // tropas saem das bases
   for(const T of TEAMS){if(!T.alive)continue;T.spawnT-=dt;T.likeMom*=Math.pow(.5,dt/12);
     const every=cl(3.6-T.likeMom*.02-teamPlayers(T.i)*.08,1.2,3.6);
-    if(T.spawnT<=0){T.spawnT=every;const r=Math.random();spawn(r<.62?'guerreiro':r<.93?'arqueiro':'cavaleiro',T.i);}}
+    if(T.spawnT<=0){T.spawnT=every;spawn('guerreiro',T.i);}}   // tropa automática: só soldado nível 1
   // heróis dos jogadores renascem
   for(const id in G.players){const p=G.players[id];if(p.team==null||!TEAMS[p.team].alive)continue;
-    if(!p.hero&&G.t>=p.respawn&&heroCount()<40){p.hero=spawn('heroi',p.team,{player:p,force:true,mission:'invadir',sc:1+Math.min(p.lvl,6)*.08});}
+    if(!p.hero&&G.t>=p.respawn&&heroCount()<40){p.hero=spawn('heroi',p.team,{player:p,force:true,mission:'invadir',sc:1+Math.min(p.lvl,10)*.06,lvl:p.lvl});if(p.hero)p.hero.atk=STATS.heroi.atk*(1+p.lvl*.1);
+      if(p.hero&&p.showCam){p.showCam=false;camEvent(p.hero.x,p.hero.z,4,'entra'+p.id,p.hero);}}
     if(p.hero&&!p.hero.alive)p.hero=null;}
   for(const u of units)if(u.alive)tickUnit(u,dt);
   for(let i=units.length-1;i>=0;i--)if(!units[i].alive)units.splice(i,1);
@@ -984,8 +988,9 @@ function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;sfx(win?'victory':'fall')
   $('endL').innerHTML=rows.map((T,i)=>'<li><b style="color:'+T.css+'">'+T.emo+' '+T.nome+'</b><span>'+(T.alive?'🏰':'💀')+' '+score(T)+' pts</span></li>').join('');
   $('endM').textContent=mvp&&mvp.dmg>0?'⭐ Destaque: '+mvp.name+' ('+TEAMS[mvp.team]?.nome+')':'';
   $('end').hidden=false;G.round++;if(win)camEvent(win.bx,win.bz,7,'vitoria');}
-function botEvent(){const L=aliveTeams();if(!L.length)return;const T=pick(L),r=Math.random();
-  if(r<.4)giftEffect(T.i,'leve',null,'Bot');else if(r<.78)giftEffect(T.i,'medio',null,'Bot');else giftEffect(T.i,'pesado',null,'Bot');}
+/* bots: só soldadinhos nível 1 (dragão, catapulta, cavalaria e armadura são só de presente de verdade) */
+function botEvent(){const L=aliveTeams();if(!L.length)return;const T=pick(L);
+  for(let k=0;k<2;k++)spawn('guerreiro',T.i,{mission:'invadir'});}
 
 /* ---------- jogadores (comentários, curtidas, presentes) ---------- */
 const cool={};
@@ -995,7 +1000,7 @@ function smallestTeam(){const L=aliveTeams();if(!L.length)return 0;return L.slic
 function playerOf(u,create){let p=G.players[u.id];if(!p&&create){p=G.players[u.id]={id:u.id,name:clean(u.name),photo:u.photo,team:null,hero:null,respawn:0,lvl:0,dmg:0,kills:0};}
   if(p&&u.name)p.name=clean(u.name);return p;}
 function join(u,t,silent){const p=playerOf(u,true);if(t<0||!TEAMS[t].alive)t=smallestTeam();
-  if(p.team===t)return p;if(p.hero){p.hero.alive=false;p.hero=null;}p.team=t;p.respawn=G.t;
+  if(p.team===t)return p;if(p.hero){p.hero.alive=false;p.hero=null;}p.team=t;p.respawn=G.t;p.showCam=true;
   if(!silent){popup('🛡️ '+p.name+' entrou no '+TEAMS[t].nome,TEAMS[t].css);sfx('ok');}
   updCount();return p;}
 function onChat(u,txt){const w=norm(txt).split(' ').filter(Boolean);if(!w.length)return;const C=CONFIG.comandos,first=w[0].replace(/^!/,'');
@@ -1013,6 +1018,11 @@ function onLike(u,n){const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.te
   T.likeMom+=n;T.likeAcc+=n;
   while(T.likeAcc>=CONFIG.curtidas.tropaACada){T.likeAcc-=CONFIG.curtidas.tropaACada;spawn(Math.random()<.7?'guerreiro':'arqueiro',T.i,{mission:'invadir'});}
   hearts(T.i,Math.min(4,1+Math.floor(n/6)));domHearts(T,Math.min(6,2+Math.floor(n/5)));likeChip(p,n);
+  // a cada 50 curtidas do jogador, o soldado dele evolui um nível
+  p.likes=(p.likes||0)+n;const E=CONFIG.curtidas.evoluiACada;
+  while(p.likes>=E){p.likes-=E;if(p.lvl>=10)break;p.lvl++;
+    if(p.hero&&p.hero.alive){const h=p.hero;h.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);h.max+=20;h.hp=h.max;h.atk=STATS.heroi.atk*(1+p.lvl*.1);h.lvl=p.lvl;burst(h.x,2,h.z,14,T.cor,1);}
+    popup('⬆️ '+p.name+' evoluiu: soldado nível '+(p.lvl+1),T.css,2.2);sfx('ok');}
   if(p.hero&&p.hero.alive)p.hero.rage=Math.max(p.hero.rage,1.5);}
 function tierOf(dia,name){const nm=String(name||'').toLowerCase().trim(),P=CONFIG.presentes;
   if(P.porNome[nm])return P.porNome[nm];if(dia>P.medioAte)return 'pesado';if(dia>P.leveAte)return 'medio';return 'leve';}
@@ -1023,7 +1033,7 @@ function onGift(u,dia,count,name){const p=G.players[u.id]||join(u,-1,true);if(!T
   else giftEffect(p.team,'leve',p,name,Math.min(count,10));}
 function giftEffect(t,tier,p,name,n){const T=TEAMS[t];if(!T||!T.alive)return;n=n||1;const who=p?p.name:'';
   if(tier==='leve'){for(let k=0;k<Math.min(2+n,8);k++)spawn(Math.random()<.6?'guerreiro':'arqueiro',t,{force:k<3,mission:'invadir'});
-    if(p){p.lvl=Math.min(10,p.lvl+1);if(p.hero&&p.hero.alive){p.hero.sc=STATS.heroi.sc*(1+Math.min(p.lvl,6)*.08);p.hero.max+=20;p.hero.hp=p.hero.max;}}
+    if(p){p.lvl=Math.min(10,p.lvl+1);if(p.hero&&p.hero.alive){p.hero.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);p.hero.atk=STATS.heroi.atk*(1+p.lvl*.1);p.hero.lvl=p.lvl;p.hero.max+=20;p.hero.hp=p.hero.max;}}
     giftPop('🎁',who?who+' mandou reforço!':'Reforço do '+T.nome+'!','+'+Math.min(2+n,8)+' guerreiros',T,false,p);sfx('gift');}
   else if(tier==='medio'){T.lvl=Math.min(6,T.lvl+1);spawn('catapulta',t,{force:true,mission:'invadir'});
     for(let k=0;k<2;k++)spawn('cavaleiro',t,{force:true,mission:'invadir'});
@@ -1486,7 +1496,9 @@ function buildSprites(){
 /* ---------- câmera diretora (2D: zoom e deslocamento suaves) ---------- */
 const CAM={h:.95,hT:.95,fx:0,fz:0,fxT:0,fzT:0,manual:-1,ev:null,lastEv:0,shot:null,si:0,shake:0,cx:0,cz:0};
 function camEvent(x,z,prio,tag,follow){if(CAM.manual>=0)return;if(CAM.ev&&CAM.ev.prio>=prio)return;
-  if(CAM.ev&&CAM.ev.tag===tag&&performance.now()-CAM.lastEv<8000)return;CAM.ev={x,z,prio,tag,follow,t:0};CAM.lastEv=performance.now();}
+  if(CAM.ev&&CAM.ev.tag===tag&&performance.now()-CAM.lastEv<8000)return;CAM.ev={x,z,prio,tag,follow,t:0,dur:EVDUR[Object.keys(EVDUR).find(k=>String(tag).toLowerCase().startsWith(k))]||4};CAM.lastEv=performance.now();}
+// quanto tempo a câmera fica no detalhe (foco rápido e volta pro sobrevoo)
+const EVDUR={entra:3.2,dragao:5.5,trono:3.5,queda:5,bossdown:4,boss:5,vitoria:6,bandeira:3.5,cerco:3,emb:4};
 let fullZ=1;
 function zoomOf(h){return fullZ*lerp(5.2,1,h);}
 // onde a luta está mais forte agora (célula de 8x8 com mais tropas em combate)
@@ -1494,7 +1506,7 @@ function hotspot(){const m=new Map();let best=null,bn=0;
   for(const u of units){if(!u.alive||!u.target)continue;const k=Math.floor(u.x/8)+','+Math.floor(u.z/8);const c=m.get(k)||{n:0,x:0,z:0};
     c.n+=u.type==='boss'||u.monster?4:1;c.x+=u.x;c.z+=u.z;c.c=(c.c||0)+1;m.set(k,c);if(c.n>bn){bn=c.n;best=c;}}
   return best&&bn>=3?{x:best.x/best.c,z:best.z/best.c,n:bn}:null;}
-const SEQ=['luta','passeio','luta','reino','luta','passeio','bandeira','luta','reino'];const HMIN=.4;let lastGeral=-99;
+const SEQ=['luta','passeio','luta','reino','luta','passeio','bandeira','luta','reino'];const HMIN=.5;let lastGeral=-99;
 function newShot(){const C=CAM;let kind;
   if(C.rt-lastGeral>=28){lastGeral=C.rt;kind='geral';}else kind=SEQ[C.si++%SEQ.length];
   if(G.boss&&G.boss.alive&&C.si%3===0)kind='boss';
@@ -1502,7 +1514,7 @@ function newShot(){const C=CAM;let kind;
   if(kind==='luta'){const h=hotspot();if(!h)return newShotKind('passeio');S.x=h.x;S.z=h.z;S.dur=rnd(6,8);S.h=rnd(.4,.5);}
   else if(kind==='passeio')return newShotKind('passeio');
   else if(kind==='geral'){S.x=0;S.z=0;S.dur=7.5;S.h=1;S.still=true;}
-  else if(kind==='reino'){const T=alive.length?pick(alive):TEAMS[0];S.x=T.bx*.85;S.z=T.bz*.85;S.dur=5;S.h=rnd(.42,.5);S.orb=true;}
+  else if(kind==='reino'){const hit=alive.filter(t=>G.t-t.lastHit<4).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0];const T=hit||(alive.length?alive[(C.ri=(C.ri||0)+1)%alive.length]:TEAMS[0]);S.x=T.bx*.85;S.z=T.bz*.85;S.dur=5;S.h=rnd(.42,.5);S.orb=true;}
   else if(kind==='bandeira'){S.x=0;S.z=0;S.dur=4.5;S.h=.42;S.orb=true;}
   else if(kind==='boss'){S.follow=G.boss;S.x=G.boss.x;S.z=G.boss.z;S.dur=6;S.h=.42;}
   return S;}
@@ -1511,8 +1523,8 @@ function newShotKind(k){const L=TEAMS.filter(t=>t.alive),A=L.length?pick(L):TEAM
 function tickCam(dt){const C=CAM;C.rt=(C.rt||0)+dt;C.shake=Math.max(0,C.shake-dt*2.2);
   if(C.manual>=0){const T=TEAMS[C.manual];C.fxT=T.bx*.8;C.fzT=T.bz*.8;C.hT=.4;}
   else if(C.ev){const e=C.ev;e.t+=dt;if(e.follow&&e.follow.alive){e.x=e.follow.x;e.z=e.follow.z;}
-    if(e.t<1.3){C.hT=Math.max(C.h,.4);C.fxT=lerp(C.fx,e.x,.5);C.fzT=lerp(C.fz,e.z,.5);}  // abre para situar
-    else if(e.t<6){C.hT=HMIN;C.fxT=e.x;C.fzT=e.z;}   // mergulho no evento
+    if(e.t<.6){C.hT=Math.max(C.h,HMIN);C.fxT=lerp(C.fx,e.x,.6);C.fzT=lerp(C.fz,e.z,.6);}  // sai rápido de onde está
+    else if(e.t<.6+e.dur){C.hT=HMIN;C.fxT=e.x;C.fzT=e.z;}   // foco no detalhe a 50%
     else{C.ev=null;C.shot=null;}}
   else{let S=C.shot;if(!S||S.t>=S.dur){S=C.shot=newShot();}S.t+=dt;const p=S.t/S.dur;
     if(S.follow&&S.follow.alive){S.x=S.follow.x;S.z=S.follow.z;}
@@ -1521,9 +1533,10 @@ function tickCam(dt){const C=CAM;C.rt=(C.rt||0)+dt;C.shake=Math.max(0,C.shake-dt
     if(S.path){const q=p<.5?p*2:(p-.5)*2,a=S.path[p<.5?0:1],b=S.path[p<.5?1:2],e=q*q*(3-2*q);x=lerp(a[0],b[0],e);z=lerp(a[1],b[1],e);}
     if(S.orb){x+=Math.cos(S.t*.5)*2.5;z+=Math.sin(S.t*.5)*2.5;}
     if(!S.still){x+=Math.sin(G.t*.37)*1.2;z+=Math.cos(G.t*.29)*1.2;} // nunca fica parada
-    C.fxT=x;C.fzT=z;C.hT=Math.max(HMIN,S.h+(S.kind==='luta'?Math.sin(S.t*.8)*.04:0));}
-  const sp=C.ev?(C.ev.t<1.3?2.4:1):(C.shot&&C.shot.still?1.6:.9);
-  C.h+=(C.hT-C.h)*Math.min(1,dt*sp);if(C.manual<0)C.h=Math.max(C.h,HMIN-.001);C.fx+=(C.fxT-C.fx)*Math.min(1,dt*1.6);C.fz+=(C.fzT-C.fz)*Math.min(1,dt*1.6);
+    // sobrevoo: a maior parte do tempo entre 85% e 100%, alternando devagar (só desce para 50% nos detalhes = camEvent)
+    C.fxT=x;C.fzT=z;C.hT=.925+.075*Math.sin(C.rt*.3);}
+  const sp=C.ev?(C.ev.t<.6?3.2:2):(C.shot&&C.shot.still?1.6:.9),mv=C.ev?3.4:1.6;
+  C.h+=(C.hT-C.h)*Math.min(1,dt*sp);if(C.manual<0)C.h=Math.max(C.h,HMIN-.001);C.fx+=(C.fxT-C.fx)*Math.min(1,dt*mv);C.fz+=(C.fzT-C.fz)*Math.min(1,dt*mv);
   const z=zoomOf(C.h),hw=W/2/z/PX,hh=(H*.5)/z/PX,lim=H0+1;
   C.cx=hw>=lim?0:cl(C.fx,-lim+hw,lim-hw);C.cz=hh>=lim?0:cl(C.fz,-lim+hh,lim-hh);
   const e=$('camH');if(e)e.textContent=Math.round(C.h*100)+'%';}
