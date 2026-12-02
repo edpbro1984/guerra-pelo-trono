@@ -73,9 +73,16 @@ button{font:inherit;cursor:pointer}
 #cfg button{font-weight:700;font-size:14px;width:100%;margin-top:5px;padding:10px;border-radius:10px;min-height:42px;border:1px solid #ffffff40;background:#ffffff14;color:#fff}
 #cfg .go{background:var(--gold);color:#140b06;border:0}#cfg .row{display:flex;gap:5px}#cfg .row button{margin-top:5px}
 #cfg p{margin:0 0 6px;font-size:13px;opacity:.85;word-break:break-word}#cfgX{position:sticky;top:0;float:right;width:auto!important;min-height:0!important;margin:0!important;padding:4px 10px!important}
-#intro{position:fixed;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle,#3a2614cc,#0d0805f2);text-align:center;padding:20px}
+#intro{position:fixed;inset:0;z-index:9;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(circle,#3a2614cc,#0d0805f2);text-align:center;padding:20px}
 #intro h1{margin:0;font-size:34px;font-weight:900;color:var(--gold);letter-spacing:.04em;text-shadow:0 3px 0 #6b3d0a,0 6px 16px #000}
 #intro p{margin:0;opacity:.85;max-width:320px}
+#iBox{width:min(86vw,330px);background:#140d08e6;border:2px solid var(--gold);border-radius:16px;padding:10px 12px;text-align:left}
+#iBox label{display:block;font-size:12px;font-weight:800;color:var(--gold);margin:6px 0 3px}
+#iBox input{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #ffffff40;background:#000a;color:#fff;font-size:16px}
+#iBox button{width:100%;margin-top:10px}
+#intro #iConn{background:var(--gold);color:#1a110a;border:0}
+#intro #demo{background:transparent;color:#fff;border:1px solid #ffffff55;font-size:15px}
+#ist{font-size:12px;margin:6px 0 0;text-align:center;opacity:.8}
 #intro button{width:min(80vw,300px);padding:14px;border-radius:14px;border:0;font-weight:900;font-size:17px}
 #demo{background:var(--gold);color:#140b06}#iConn{background:#ffffff1e;color:#fff;border:1px solid #ffffff55!important}
 #load,#err{position:fixed;left:50%;top:60%;transform:translateX(-50%);z-index:9;background:#000c;padding:8px 14px;border-radius:12px;font-weight:700}
@@ -113,7 +120,10 @@ button{font:inherit;cursor:pointer}
 <div id="intro">
   <h1>👑 GUERRA PELO TRONO</h1>
   <p>4 reinos, 1 trono. Os bots já lutam sozinhos; o chat entra com <b>entrar</b>.</p>
-  <button id="demo">▶ Começar</button><button id="iConn">🔗 Conectar à live (Euler)</button>
+  <div id="iBox"><label>Seu @ do TikTok</label><input id="iu" placeholder="ex: edinhopb" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <label>Chave da API do Euler Stream</label><input id="ik" placeholder="cole a chave aqui" autocomplete="off" autocapitalize="off" spellcheck="false">
+  <button id="iConn" class="go">🔗 Conectar à live e começar</button><p id="ist"></p></div>
+  <button id="demo">▶ Só testar (sem live)</button>
 </div>
 <div id="cfg" role="dialog" aria-label="Configurações" hidden>
   <button id="cfgX" aria-label="Fechar">✕</button>
@@ -123,7 +133,6 @@ button{font:inherit;cursor:pointer}
   <button id="go" class="go">Conectar</button>
   <button id="hL">🔗 Gerar link que já conecta sozinho</button><textarea id="lnk" rows="3" hidden readonly></textarea>
   <p id="st">Desconectado · os bots jogam sozinhos</p>
-  <h2>CÂMERA E PAUSA</h2>
   <h2>SOM</h2>
   <input id="vol" type="range" min="0" max="1" step="0.05" style="width:100%">
   <p style="margin-top:8px;opacity:.6">Área de teste: botão 🧪 no rodapé. Comandos e presentes se ajustam no bloco CONFIG do código.</p>
@@ -1035,7 +1044,7 @@ function likeChip(p,n){const k=p.id;likeBuf[k]=(likeBuf[k]||0)+n;if(likeBuf[k+'_
     const box=$('likes'),d=document.createElement('div');d.className='lk';d.style.setProperty('--tc',TEAMS[p.team]?.css||'#fff');
     d.innerHTML='<span>❤️</span>';const s=document.createElement('b');s.textContent=p.name+' +'+v;d.appendChild(s);box.appendChild(d);
     while(box.children.length>4)box.firstChild.remove();setTimeout(()=>d.remove(),2600);},350);}
-function showGuide(){const g=$('guide');g.classList.add('on');clearTimeout(g._t);g._t=setTimeout(()=>g.classList.remove('on'),CONFIG.guiaDuracaoSeg*1000);}
+function showGuide(){if(!$('intro').hidden)return;const g=$('guide');g.classList.add('on');clearTimeout(g._t);g._t=setTimeout(()=>g.classList.remove('on'),CONFIG.guiaDuracaoSeg*1000);}
 function showDanger(t){const c=$('tm'+t);if(!c)return;c.classList.remove('dng');void c.offsetWidth;c.classList.add('dng');}
 function updCount(){$('pc').textContent='👥 '+Object.keys(G.players).length;}
 function hud(){for(const T of TEAMS){const c=$('tm'+T.i);if(!c)continue;
@@ -1130,7 +1139,10 @@ function bindUI(){
   $('go').onclick=()=>{unlock();fs();wake();const u=$('u').value.trim().replace(/^@/,''),k=$('k').value.trim();
     if(!u||!k){setStatus('Preencha o @ e a chave do Euler');return;}localStorage.setItem('trono-cfg',JSON.stringify({u,k}));connect(u,k);closeCfg();};
   $('demo').onclick=()=>{unlock();fs();wake();closeCfg();};
-  $('iConn').onclick=()=>{unlock();$('cfg').hidden=false;};
+  if(sv.u)$('iu').value=sv.u;if(sv.k)$('ik').value=sv.k;
+  $('iConn').onclick=()=>{unlock();const u=$('iu').value.trim().replace(/^@/,''),k=$('ik').value.trim();
+    if(!u||!k){$('ist').textContent='⚠️ Preencha o seu @ e a chave do Euler';return;}
+    $('u').value=u;$('k').value=k;localStorage.setItem('trono-cfg',JSON.stringify({u,k}));fs();wake();connect(u,k);closeCfg();};
   $('cfgB').onclick=()=>{$('cfg').hidden=!$('cfg').hidden;};$('cfgX').onclick=closeCfg;
   $('fs').onclick=()=>{fs(true);};
   $('volB').onclick=()=>{unlock();muted=!muted;setVol();};
