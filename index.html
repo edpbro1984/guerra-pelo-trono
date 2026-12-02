@@ -912,7 +912,7 @@ function resetMatch(){
   for(const u of units)u.alive=false;units.length=0;projs.length=0;parts.length=0;
   for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,
     warned50:false,lastAlert:0,lastHit:-99,fallT:0,bossPts:0});}
-  nextAmbush=rnd(22,32);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),guideAt:8,intensity:0});
+  nextAmbush=rnd(44,64);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),guideAt:8,intensity:0});
   G.flag={owner:-1,prog:[0,0,0,0],hold:0,holdT:0};
   for(const id in G.players){const p=G.players[id];p.hero=null;p.respawn=0;p.dmg=0;p.kills=0;p.lvl=0;}
   for(const T of TEAMS)for(let k=0;k<4;k++)spawn(k%3===2?'arqueiro':'guerreiro',T.i,{mission:'centro'});
@@ -1242,7 +1242,7 @@ const MONST={
   aranha:{n:1,nome:'ARANHA GIGANTE',emo:'🕷️',bonus:20},
   troll:{n:1,nome:'TROLL DA PONTE',emo:'👹',bonus:25},
   serpente:{n:1,nome:'SERPENTE DO PÂNTANO',emo:'🐍',bonus:20}};
-let nextAmbush=rnd(22,32);
+let nextAmbush=rnd(44,64);
 function ambush(kind,lane){const L=TEAMS.filter(t=>t.alive);if(!L.length)return;
   const T=lane!=null?TEAMS[lane]:pick(L);kind=kind||pick(Object.keys(MONST));const M=MONST[kind];
   const f=rnd(.38,.68),hx=T.bx*f,hz=T.bz*f;
@@ -1250,7 +1250,7 @@ function ambush(kind,lane){const L=TEAMS.filter(t=>t.alive);if(!L.length)return;
   burst(hx,.5,hz,24,kind==='serpente'?0x5eff3a:kind==='troll'?0x6a8a3a:0x5a3a7a,1.5);ring(hx,hz,4,'rgba(170,90,255,.9)',.8);
   announce(M.emo+' EMBOSCADA! '+M.nome+' no caminho do Reino '+T.nome,'#c48bff',2.6);sfx('alert');camEvent(hx,hz,6,'emb'+kind);}
 function tickAmbush(){if(G.t<15)return;
-  if(G.t>=nextAmbush){nextAmbush=G.t+rnd(24,38);if(units.filter(u=>u.alive&&u.monster).length<6)ambush();}}
+  if(G.t>=nextAmbush){nextAmbush=G.t+rnd(48,76);if(units.filter(u=>u.alive&&u.monster).length<6)ambush();}}
 function monsterDown(v,src){if(!src||src.team<0)return;const T=TEAMS[src.team],M=MONST[v.monster];if(!M)return;
   T.bossPts=(T.bossPts||0)+M.bonus/(M.n>1?M.n:1);
   if(M.n===1||!units.some(u=>u.alive&&u.monster===v.monster&&u!==v)){
