@@ -23,8 +23,8 @@ button{font:inherit;cursor:pointer}
 #mid>*{background:#000000a0;padding:2px 8px;border-radius:9px}
 #bossb{position:fixed;top:calc(env(safe-area-inset-top) + 178px);left:50%;transform:translateX(-50%);width:min(56vw,280px);z-index:3;pointer-events:none;text-align:center;font-weight:800;font-size:12px;color:#ffb36a}
 #bossb span{display:block;height:8px;border-radius:5px;background:#ffffff22;overflow:hidden;border:1px solid #ff8a3a}#bossb i{display:block;height:100%;background:linear-gradient(90deg,#ff5a14,#ffb43a)}
-#ann{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%) scale(.8);width:min(84vw,420px);text-align:center;font-weight:900;font-size:20px;line-height:1.2;opacity:0;transition:opacity .3s,transform .3s;z-index:4;pointer-events:none;background:#000000b0;border-radius:14px;padding:10px 12px}
-#ann.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#ann{position:fixed;bottom:62px;left:50%;transform:translate(-50%,0) scale(.8);width:min(84vw,420px);text-align:center;font-weight:900;font-size:16px;line-height:1.2;opacity:0;transition:opacity .3s,transform .3s;z-index:4;pointer-events:none;background:#000000b0;border-radius:14px;padding:10px 12px}
+#ann.on{opacity:1;transform:translate(-50%,0) scale(1)}
 #pops{position:fixed;top:38%;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:4px;z-index:4;pointer-events:none;width:80vw}
 .pop{background:#000000b8;border:2px solid;border-radius:12px;padding:4px 10px;font-weight:800;font-size:14px;animation:pin .25s ease}
 @keyframes pin{from{transform:translateY(8px) scale(.9);opacity:0}}
@@ -46,9 +46,9 @@ button{font:inherit;cursor:pointer}
 #hb span{position:absolute;bottom:0;transform:translateX(-50%);filter:drop-shadow(0 0 6px var(--tc)) drop-shadow(0 2px 3px #000a);animation:hup 2.4s ease-out forwards;opacity:0}
 @keyframes hup{0%{opacity:0;transform:translate(-50%,0) scale(.3)}12%{opacity:1;transform:translate(-50%,-30px) scale(1.15)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),-380px) scale(.9)}}
 /* guia de comandos (40 s / 5 s) */
-#guide{position:fixed;top:44%;left:50%;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:opacity .35s,transform .35s;z-index:4;pointer-events:none;
-  background:#120c08e8;border:2px solid var(--gold);border-radius:16px;padding:8px 12px;width:min(70vw,270px);font-size:12.5px}
-#guide.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+#guide{position:fixed;top:170px;right:6px;transform:translateX(30px) scale(.9);transform-origin:top right;opacity:0;transition:opacity .35s,transform .35s;z-index:4;pointer-events:none;
+  background:#120c08e8;border:2px solid var(--gold);border-radius:16px;padding:8px 12px;width:min(52vw,210px);font-size:11px}
+#guide.on{opacity:1;transform:none}
 #guide h3{margin:0 0 6px;text-align:center;color:var(--gold);font-size:15px;letter-spacing:.06em}
 #guide table{width:100%;border-collapse:collapse}#guide td{padding:3px 2px;border-top:1px solid #ffffff1a}#guide td:first-child{font-weight:800;white-space:nowrap;color:#ffe9a8;padding-right:8px}
 /* fim */
@@ -631,6 +631,7 @@ const CONFIG={
   dominioSeg:75,             // segurar a bandeira do centro sem parar por isso = vitória por domínio
   bossEm:[80,200],           // segundos da partida em que o Boss entra
   guiaCadaSeg:40,            // guia de comandos aparece a cada 40 s…
+  narrador:true,             // voz do narrador nos eventos (false = desliga)
   guiaDuracaoSeg:5,          // …e fica visível exatamente 5 s
   maxTropasPorReino:30,
   // comandos do chat (sem acento, minúsculo). Cada um tem espera própria por pessoa.
@@ -1033,11 +1034,21 @@ function giftEffect(t,tier,p,name,n){const T=TEAMS[t];if(!T||!T.alive)return;n=n
   burst(T.bx,6,T.bz,18,T.cor,1.4);}
 
 /* ---------- HUD ---------- */
-function announce(t,col,sec){const e=$('ann');e.textContent=t;e.style.color=col||'#fff';e.classList.remove('on');void e.offsetWidth;e.classList.add('on');
+/* ---------- narrador (voz pt-BR do aparelho) ---------- */
+let NVOZ=null,nq=0,nLast='';
+function pickVoz(){const v=speechSynthesis.getVoices();NVOZ=v.find(x=>/pt[-_]BR/i.test(x.lang)&&/google/i.test(x.name))||v.find(x=>/pt[-_]BR/i.test(x.lang))||v.find(x=>/^pt/i.test(x.lang))||null;}
+if('speechSynthesis' in window){pickVoz();speechSynthesis.onvoiceschanged=pickVoz;}
+function narra(t,force){if(!('speechSynthesis' in window)||muted||CONFIG.narrador===false)return;
+  t=String(t).replace(/[\p{Extended_Pictographic}\uFE0F\u200D]/gu,'').replace(/\b([A-ZÁÉÍÓÚÂÊÔÃÕÇ]{2,})\b/g,w=>w[0]+w.slice(1).toLowerCase()).replace(/\s+/g,' ').trim();
+  if(!t||t===nLast)return;nLast=t;
+  if(speechSynthesis.speaking||speechSynthesis.pending){if(!force&&nq>=2)return;if(force)speechSynthesis.cancel();}
+  const u=new SpeechSynthesisUtterance(t);u.lang='pt-BR';if(NVOZ)u.voice=NVOZ;u.rate=1.12;u.pitch=.9;u.volume=Math.min(1,vol+.2);
+  nq++;u.onend=u.onerror=()=>{nq=Math.max(0,nq-1);};speechSynthesis.speak(u);}
+function announce(t,col,sec){narra(t);const e=$('ann');e.textContent=t;e.style.color=col||'#fff';e.classList.remove('on');void e.offsetWidth;e.classList.add('on');
   clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),(sec||2.2)*1000);}
 function popup(t,col,sec){const box=$('pops'),d=document.createElement('div');d.className='pop';d.textContent=t;d.style.borderColor=col||'#fff';
   box.appendChild(d);while(box.children.length>3)box.firstChild.remove();setTimeout(()=>d.remove(),(sec||2.4)*1000);}
-function giftPop(emo,a,b,T,big){const e=$('gift');e.innerHTML='';const i=document.createElement('div');i.className='ge';i.textContent=emo;
+function giftPop(emo,a,b,T,big){narra(a+(b?'. '+b:''),big);const e=$('gift');e.innerHTML='';const i=document.createElement('div');i.className='ge';i.textContent=emo;
   const x=document.createElement('div');x.className='gt';x.textContent=a;const y=document.createElement('div');y.className='gs';y.textContent=b;
   if(arguments[5]&&arguments[5].photo){const im=document.createElement('img');im.className='gp';im.alt='';im.referrerPolicy='no-referrer';im.onerror=()=>im.remove();im.src=arguments[5].photo;e.append(im);}
   e.append(i,x,y);e.style.setProperty('--tc',T.css);$('guide').classList.remove('on');e.classList.toggle('big',!!big);e.classList.remove('on');void e.offsetWidth;e.classList.add('on');
@@ -1048,7 +1059,7 @@ function likeChip(p,n){const k=p.id;likeBuf[k]=(likeBuf[k]||0)+n;if(likeBuf[k+'_
     const box=$('likes'),d=document.createElement('div');d.className='lk';d.style.setProperty('--tc',TEAMS[p.team]?.css||'#fff');
     d.innerHTML='<span>❤️</span>';const s=document.createElement('b');s.textContent=p.name+' +'+v;d.appendChild(s);box.appendChild(d);
     while(box.children.length>4)box.firstChild.remove();setTimeout(()=>d.remove(),2600);},350);}
-function showGuide(){if(!$('intro').hidden)return;const g=$('guide');g.classList.add('on');clearTimeout(g._t);g._t=setTimeout(()=>g.classList.remove('on'),CONFIG.guiaDuracaoSeg*1000);}
+function showGuide(){if(!$('intro').hidden)return;if(Math.random()<.5)narra(pick(['Comente entrar para escolher seu reino e lutar!','Curta a live para dar força ao seu reino!','Mande um presente e chegam reforços, até dragões!','Comente atacar e sua tropa invade o castelo inimigo!']));const g=$('guide');g.classList.add('on');clearTimeout(g._t);g._t=setTimeout(()=>g.classList.remove('on'),CONFIG.guiaDuracaoSeg*1000);}
 function showDanger(t){const c=$('tm'+t);if(!c)return;c.classList.remove('dng');void c.offsetWidth;c.classList.add('dng');}
 function updCount(){$('pc').textContent='👥 '+Object.keys(G.players).length;}
 function hud(){for(const T of TEAMS){const c=$('tm'+T.i);if(!c)continue;
@@ -1061,7 +1072,8 @@ function hud(){for(const T of TEAMS){const c=$('tm'+T.i);if(!c)continue;
 
 /* ---------- som (sintetizado, sem arquivos) ---------- */
 let AC=null,MASTER=null,MUS=null,FX=null,vol=+(localStorage.getItem('trono-vol')||.7),muted=false,musT=0,step=0;
-function unlock(){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();MASTER=AC.createGain();MASTER.connect(AC.destination);
+function unlock(){try{if('speechSynthesis' in window&&!unlock.sp){unlock.sp=1;const z=new SpeechSynthesisUtterance(' ');z.volume=0;speechSynthesis.speak(z);}}catch(e){}
+  try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();MASTER=AC.createGain();MASTER.connect(AC.destination);
   MUS=AC.createGain();MUS.gain.value=.32;MUS.connect(MASTER);FX=AC.createGain();FX.gain.value=.6;FX.connect(MASTER);setVol();startMusic();}
   if(AC.state==='suspended')AC.resume();}catch(e){}}
 function setVol(){if(MASTER)MASTER.gain.value=muted?0:vol;$('volB').textContent=muted||vol==0?'🔇':'🔊';}
