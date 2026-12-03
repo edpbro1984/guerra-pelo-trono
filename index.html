@@ -640,7 +640,6 @@ sync();
    ===================================================================== */
 const CONFIG={
   partidaSeg:480,            // duração de cada rodada (8 min). A rodada SÓ acaba no tempo (♾️ no menu = guerra infinita)
-  reconstroiSeg:30,          // castelo que cai é reconstruído com metade da vida depois disso (a guerra não acaba antes do tempo)
   bossInfinitoCadaSeg:240,   // na guerra infinita, um novo Boss a cada 4 min
   cardSeg:30,                // cards Regras ⇄ Presentes trocam a cada 30 s
   bossEm:[80,200],           // segundos da partida em que o Boss entra
@@ -975,10 +974,6 @@ function tickGame(dt){
   const real=Object.keys(G.players).length;
   if(G.boss&&G.boss.alive)G.nextBot=Math.max(G.nextBot,G.t+8);   // Boss ativo: eventos secundários pausados
   if(G.t>=G.nextBot){G.nextBot=G.t+rnd(CONFIG.bots.eventoSeg[0],CONFIG.bots.eventoSeg[1])*(real>3?3:real>0?1.6:1);botEvent();}
-  // castelo caído é reconstruído (ninguém fica de fora até o fim do tempo)
-  for(const T of TEAMS)if(!T.alive&&T.fallT&&G.t-T.fallT>=CONFIG.reconstroiSeg){T.alive=true;T.hp=T.max*.5;T.fallT=0;T.warned50=T.warned25=false;T.defUntil=T.atkUntil=0;T.atkEnemy=-1;
-    for(let k=0;k<4;k++)spawn(k%2?'arqueiro':'guerreiro',T.i,{force:true,mission:'defender'});
-    announce('🏰 O castelo '+T.nome+' foi reconstruído!',T.css,2.4);sfx('horn');camEvent(T.bx,T.bz,3,'trono');}
   if(INF&&G.t>=CONFIG.bossEm[CONFIG.bossEm.length-1]&&!(G.boss&&G.boss.alive)&&G.t-(G.lastBossT||0)>=CONFIG.bossInfinitoCadaSeg)spawnBoss();
   // fim de rodada
   const al=aliveTeams();
@@ -1079,7 +1074,7 @@ function onChat(u,txt){const w=norm(txt).replace(/!/g,' ').split(' ').filter(Boo
     if(!onCool(u.id,'atkSpawn',8))spawn('guerreiro',p.team,{mission:'invadir'});TEAMS[p.team].likeMom+=6;popup((isLeader(p)?'👑 '+p.name+' mandou o '+TEAMS[p.team].nome+' atacar'+AN:'⚔️ '+p.name+(AN?' foi atacar'+AN:' atacou!')),TEAMS[p.team].css,1.2);sfx('ok');return;}
   if(w.length===1&&teamFromWord(w[0])>=0&&!(p00&&p00.team!=null)){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,teamFromWord(w[0]));}
 }
-function onLike(u,n){const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];if(!T)return;
+function onLike(u,n){const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];if(!T||!T.alive)return;   // castelo caído não volta: quem quiser lutar entra em outro reino
   T.likeMom+=n;T.likeAcc+=n;
   while(T.likeAcc>=CONFIG.curtidas.tropaACada){T.likeAcc-=CONFIG.curtidas.tropaACada;
     for(let k=0;k<(CONFIG.curtidas.tropasPorVez||2);k++){if(troopCount(T.i)>=CONFIG.maxTropasPorReino+25+(T.defUntil>G.t?CONFIG.extraNaDefesa:0))break;spawn(nextClass(T),T.i,{force:true,mission:'invadir'});}}
