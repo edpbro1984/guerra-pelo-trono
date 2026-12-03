@@ -99,16 +99,17 @@ button{font:inherit;cursor:pointer}
 <div id="mid" class="sh"><span id="tmr">5:00</span><span id="pc">👥 0</span><span id="dom" hidden></span></div>
 <div id="bossb" hidden class="sh">👹 Colosso de Pedra<span><i></i></span></div>
 <div id="ann" class="sh"></div><div id="pops"></div><div id="gift"></div><div id="likes"></div><div id="hb"></div>
-<div id="guide"><div id="gR"><h3>⚔️ REGRAS &amp; COMANDOS</h3><table>
+<div id="guide"><div id="gR"><h3>⚔️ COMO JOGAR</h3><table>
   <tr><td>💬 entrar / eu</td><td>entra (a/b/c/d)</td></tr>
   <tr><td>💬 voltar</td><td>defende seu castelo</td></tr>
   <tr><td>💬 atacar</td><td>avança na frente</td></tr>
   <tr><td>💬 atacar A/B/C/D</td><td>mira no castelo</td></tr>
   <tr><td>👑 coroa</td><td>maior nível manda</td></tr>
+</table></div>
+<div id="gP" hidden><h3>🎁 CURTIDAS &amp; PRESENTES</h3><table>
   <tr><td>❤️ 15 curtidas</td><td>2 soldados</td></tr>
   <tr><td>❤️ 250 curtidas</td><td>2 cavaleiros</td></tr>
-  <tr><td>❤️ 100 suas</td><td>herói +1 nível</td></tr></table></div>
-<div id="gP" hidden><h3>🎁 PRESENTES</h3><table>
+  <tr><td>❤️ 100 suas</td><td>herói +1 nível</td></tr>
   <tr><td>🌹 1 rosa</td><td>soldado Nv.2</td></tr>
   <tr><td>🌹 5 rosas</td><td>soldado Nv.3</td></tr>
   <tr><td>🌹 10 rosas</td><td>2 cavaleiros</td></tr>
@@ -641,7 +642,8 @@ sync();
 const CONFIG={
   partidaSeg:480,            // duração de cada rodada (8 min). A rodada SÓ acaba no tempo (♾️ no menu = guerra infinita)
   bossInfinitoCadaSeg:240,   // na guerra infinita, um novo Boss a cada 4 min
-  cardSeg:30,                // cards Regras ⇄ Presentes trocam a cada 30 s
+  cardSeg:5,                 // cada card fica 5 s na tela
+  cardPausaSeg:30,           // 30 s sem card entre um e outro (Como jogar → Presentes → Como jogar…)
   bossEm:[80,200],           // segundos da partida em que o Boss entra
   narrador:true,             // voz do narrador nos eventos (false = desliga)
   maxTropasPorReino:30,
@@ -1153,10 +1155,12 @@ function likeChip(p,n){const k=p.id;likeBuf[k]=(likeBuf[k]||0)+n;if(likeBuf[k+'_
     d.innerHTML='<span>❤️</span>';const s=document.createElement('b');s.textContent=p.name+' +'+v;d.appendChild(s);box.appendChild(d);
     while(box.children.length>4)box.firstChild.remove();setTimeout(()=>d.remove(),2600);},350);}
 let guideT0=0,guideK=-1;
-// dois cards: Regras & Comandos ⇄ Presentes, trocando a cada 30 s (começa pelas regras)
+// dois cards separados: Como jogar (5 s) → some 30 s → Curtidas & Presentes (5 s) → some 30 s → …
 function guideCards(){const g=$('guide');const show=$('intro').hidden&&$('end').hidden&&!$('gift').classList.contains('on');
   if(!show){g.classList.remove('on');if(!$('intro').hidden)guideT0=0;return;}
-  if(!guideT0)guideT0=performance.now();const k=Math.floor((performance.now()-guideT0)/(CONFIG.cardSeg*1000))%2;
+  if(!guideT0)guideT0=performance.now();const per=(CONFIG.cardSeg+CONFIG.cardPausaSeg)*1000,el=performance.now()-guideT0;
+  const k=Math.floor(el/per)%2,vis=(el%per)<CONFIG.cardSeg*1000;
+  if(!vis){g.classList.remove('on');return;}
   if(k!==guideK){guideK=k;$('gR').hidden=k!==0;$('gP').hidden=k!==1;
     if(Math.random()<.5)narra(k?pick(['Mande rosas e presentes e chegam reforços, até dragões!','Cinquenta moedas num presente trazem um dragão!']):pick(['Comente entrar para escolher seu reino!','Comente atacar e a letra do castelo para mirar direto!']));}
   g.classList.add('on');}
