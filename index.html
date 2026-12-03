@@ -970,6 +970,9 @@ function tickGame(dt){
 }
 const CLASSES=['guerreiro','arqueiro'];   // tropas comuns (catapulta e dragão só por presente; cavaleiro por curtidas/presente/Boss)
 function nextClass(T){T.cls=((T.cls||0)+1)%CLASSES.length;return CLASSES[T.cls];}
+function leaderOf(t){let best=null;for(const id in G.players){const q=G.players[id];if(q.team!==t)continue;
+  if(!best||q.dmg>best.dmg||(q.dmg===best.dmg&&(q.joinT||0)<(best.joinT||0)))best=q;}return best;}
+function isLeader(p){return !!p&&leaderOf(p.team)===p;}
 function say(p,txt){p.say=txt;p.sayUntil=G.t+3.2;}
 function teamPlayers(t){let n=0;for(const id in G.players)if(G.players[id].team===t)n++;return n;}
 function heroCount(){let n=0;for(const u of units)if(u.alive&&u.type==='heroi')n++;return n;}
@@ -1016,7 +1019,7 @@ function smallestTeam(){const L=aliveTeams();if(!L.length)return 0;return L.slic
 function playerOf(u,create){let p=G.players[u.id];if(!p&&create){p=G.players[u.id]={id:u.id,name:clean(u.name),photo:u.photo,team:null,hero:null,respawn:0,lvl:1,likes:0,dmg:0,kills:0};}   // líder nasce Nv.2 (lvl 1 = Nv.2)
   if(p&&u.name)p.name=clean(u.name);return p;}
 function join(u,t,silent){const p=playerOf(u,true);if(t<0||!TEAMS[t].alive)t=smallestTeam();
-  if(p.team===t)return p;if(p.hero){p.hero.alive=false;p.hero=null;}p.team=t;p.respawn=G.t;p.showCam=true;
+  if(p.team===t)return p;if(p.hero){p.hero.alive=false;p.hero=null;}p.team=t;p.respawn=G.t;p.showCam=true;p.joinT=G.t;
   if(!silent){popup('🛡️ '+p.name+' entrou no '+TEAMS[t].nome,TEAMS[t].css);sfx('ok');}
   updCount();return p;}
 function onChat(u,txt){const w=norm(txt).split(' ').filter(Boolean);if(!w.length)return;const C=CONFIG.comandos,first=w[0].replace(/^!/,'');
@@ -1027,20 +1030,20 @@ function onChat(u,txt){const w=norm(txt).split(' ').filter(Boolean);if(!w.length
   if(is('voltar')){if(onCool(u.id,'voltar',C.voltar.esperaSeg))return;const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];
     p.defUntil=G.t+25;if(p.hero&&p.hero.alive){p.hero.mission='defender';p.hero.defUntil=p.defUntil;p.hero.target=null;}
     // ordem do líder: TODAS as tropas do reino recuam e defendem o castelo (e as que nascerem nesse tempo também)
-    T.defUntil=p.defUntil;T.atkUntil=0;
-    for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='defender';x.defUntil=p.defUntil;x.target=null;x.rage=0;}
+    if(isLeader(p)){T.defUntil=p.defUntil;T.atkUntil=0;   // só o líder coroado (quem mais deu dano) move a tropa toda
+    for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='defender';x.defUntil=p.defUntil;x.target=null;x.rage=0;}}
     say(p,'🛡️ VOLTAR!');
-    popup('🛡️ '+p.name+' voltou para defender o '+T.nome,T.css,1.6);sfx('ok');return;}
+    popup((isLeader(p)?'👑 '+p.name+' mandou o '+T.nome+' defender':'🛡️ '+p.name+' voltou para defender'),T.css,1.6);sfx('ok');return;}
   if(is('trocar')){if(onCool(u.id,'trocar',C.trocar.esperaSeg))return;join(u,w[1]?teamFromWord(w[1]):-1);return;}
   if(is('sair')){if(onCool(u.id,'sair',C.sair.esperaSeg))return;const p=G.players[u.id];if(!p)return;if(p.hero)p.hero.alive=false;
-    // quem sai: toda a tropa do reino dele volta para a frente do castelo
-    {const T=TEAMS[p.team];if(T&&T.alive){T.defUntil=G.t+20;T.atkUntil=0;
+    // se o líder coroado sai: toda a tropa do reino volta para a frente do castelo
+    if(isLeader(p)){const T=TEAMS[p.team];if(T&&T.alive){T.defUntil=G.t+20;T.atkUntil=0;
       for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='defender';x.defUntil=T.defUntil;x.target=null;x.rage=0;}}}
     delete G.players[u.id];popup('👋 '+p.name+' saiu da guerra','#ddd');updCount();return;}
   if(is('atacar')){if(onCool(u.id,'atacar',C.atacar.esperaSeg))return;const p=G.players[u.id]||join(u,-1,true);
     p.defUntil=0;if(p.hero&&p.hero.alive){p.hero.rage=5;p.hero.mission='invadir';p.hero.defUntil=0;sparks(p.hero.x,p.hero.y+1.5,p.hero.z);}
     // ordem do líder: TODAS as tropas do reino avançam para a frente de batalha
-    {const T=TEAMS[p.team];T.defUntil=0;T.atkUntil=G.t+20;
+    if(isLeader(p)){const T=TEAMS[p.team];T.defUntil=0;T.atkUntil=G.t+20;
      for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='invadir';x.defUntil=0;x.target=null;if(x.enemy<0||!TEAMS[x.enemy].alive)x.enemy=pickEnemy(p.team);}}
     say(p,'⚔️ ATACAR!');
     spawn('guerreiro',p.team,{mission:'invadir'});TEAMS[p.team].likeMom+=6;popup('⚔️ '+p.name+' atacou!',TEAMS[p.team].css,1.2);sfx('ok');return;}
@@ -1657,7 +1660,7 @@ function drawAll(){const g=ctx;g.setTransform(DPR,0,0,DPR,0,0);
   g.globalAlpha=1;
   // nomes dos líderes
   g.font='800 '+Math.round(11+2*vis)+'px system-ui,sans-serif';
-  for(const u of units){if(!u.alive||!u.player)continue;const [x,y]=toS(u.x,u.z,u.y);const ty=y-86*k*u.sc*1.05-6,nm=(u.type==='heroi'?'Nv.'+((u.player.lvl||0)+1)+' ':'')+u.player.name,w=g.measureText(nm).width+12;
+  for(const u of units){if(!u.alive||!u.player)continue;const [x,y]=toS(u.x,u.z,u.y);const ty=y-86*k*u.sc*1.05-6,nm=(u.type==='heroi'&&isLeader(u.player)?'👑 ':'')+(u.type==='heroi'?'Nv.'+((u.player.lvl||0)+1)+' ':'')+u.player.name,w=g.measureText(nm).width+12;
     g.fillStyle='rgba(10,6,4,.78)';g.beginPath();rr(g,x-w/2,ty-9,w,18,9);g.fill();g.strokeStyle=TEAMS[u.team].css;g.lineWidth=2;g.stroke();
     g.fillStyle='#fff';g.fillText(nm,x,ty+.5);
     const P=u.player;if(u.type==='heroi'&&P.say&&G.t<P.sayUntil){const a=Math.min(1,(P.sayUntil-G.t)/.4,(G.t-(P.sayUntil-3.2))/.15);g.globalAlpha=Math.max(0,a);
