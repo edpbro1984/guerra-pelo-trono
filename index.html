@@ -979,7 +979,8 @@ function tickGame(dt){
   const al=aliveTeams();
   let win=null,why='';
   // só termina quando os 8 min acabam (nada de vitória antecipada); na guerra infinita não termina sozinha
-  if(!INF&&G.t>=CONFIG.partidaSeg){win=(al.length?al:TEAMS).slice().sort((a,b)=>score(b)-score(a))[0];why='maior pontuação quando os 8 minutos acabaram';endMatch(win,why);}
+  if(al.length<=1){endMatch(al[0]||null,'derrubou todos os outros castelos');}   // todos os rivais caíram: acaba na hora (vale também na guerra infinita)
+  else if(!INF&&G.t>=CONFIG.partidaSeg){win=(al.length?al:TEAMS).slice().sort((a,b)=>score(b)-score(a))[0];why='maior pontuação quando os 8 minutos acabaram';endMatch(win,why);}
   // intensidade da música
   let fight=0;for(const u of units)if(u.alive&&u.target&&u.target.alive)fight++;
   G.intensity=lerp(G.intensity,cl(fight/40+(G.boss?.5:0)+TEAMS.some(t=>t.alive&&G.t-t.lastHit<3)*.3,0,1),dt*.5);
