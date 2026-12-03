@@ -100,11 +100,12 @@ button{font:inherit;cursor:pointer}
 <div id="bossb" hidden class="sh">👹 Colosso de Pedra<span><i></i></span></div>
 <div id="ann" class="sh"></div><div id="pops"></div><div id="gift"></div><div id="likes"></div><div id="hb"></div>
 <div id="guide"><h3>⚔️ COMO JOGAR</h3><table>
-  <tr><td>💬 entrar</td><td>entra num reino (a/b/c/d)</td></tr>
-  <tr><td>💬 atacar</td><td>seu líder avança</td></tr>
+  <tr><td>💬 entrar / eu</td><td>entra (ou a/b/c/d)</td></tr>
+  <tr><td>💬 atacar</td><td>avança na batalha</td></tr>
+  <tr><td>💬 voltar</td><td>defende seu castelo</td></tr>
   <tr><td>💬 sair</td><td>sai da guerra</td></tr>
-  <tr><td>❤️ curtir</td><td>mais tropas</td></tr>
-  <tr><td>🎁 presentes</td><td>reforço · catapulta · 🐉</td></tr></table></div>
+  <tr><td>❤️ curtir</td><td>tropas · 250 = 🐎🐎</td></tr>
+  <tr><td>🎁 presentes</td><td>🌹 soldado · catapulta · 🐉</td></tr></table></div>
 <div id="end" hidden><h2 id="endT"></h2><p id="endW"></p><ol id="endL"></ol><div id="endM"></div><p>Nova rodada em instantes…</p></div>
 <div id="foot">
   <button data-cam="0" style="color:#ff4b42">A</button><button data-cam="1" style="color:#3aa0ff">B</button>
@@ -636,7 +637,8 @@ const CONFIG={
   maxTropasPorReino:30,
   // comandos do chat (sem acento, minúsculo). Cada um tem espera própria por pessoa.
   comandos:{
-    entrar:{palavras:['entrar','entra','jogar','!entrar'],esperaSeg:3},
+    entrar:{palavras:['entrar','entra','entro','jogar','!entrar','eu','euu','me','join','joint','enter','play','yo','moi','ich','io','unirme','participar','quero','in'],esperaSeg:3},
+    voltar:{palavras:['voltar','volta','!voltar','defender','defende','defesa','recuar','back','defend'],esperaSeg:6},
     atacar:{palavras:['atacar','ataque','atk','!atacar','avancar'],esperaSeg:8},
     sair:{palavras:['sair','!sair'],esperaSeg:10},
     trocar:{palavras:['trocar','mudar','!trocar'],esperaSeg:15}
@@ -653,7 +655,7 @@ const CONFIG={
              'perfume':'medio','doughnut':'medio','donut':'medio','hand hearts':'medio',
              'galaxy':'pesado','lion':'pesado','universe':'pesado','dragon flower':'pesado','rosa-dragão':'pesado'}
   },
-  curtidas:{tropaACada:40,evoluiACada:50},   // …e a cada 50 curtidas de um jogador o soldado dele evolui um nível   // a cada 40 curtidas de um reino sai um guerreiro bônus
+  curtidas:{tropaACada:40,cavalariaACada:250,evoluiACada:100,loteSeg:2.5},   // 40 curtidas de um reino = 1 tropa · 250 = 2 cavaleiros · 100 curtidas de um jogador = líder sobe 1 nível · curtidas processadas em lote
   bots:{eventoSeg:[22,40]}     // sem jogadores: os bots "mandam presentes" nesse intervalo para mostrar tudo
 };
 
@@ -769,7 +771,7 @@ const STATS={ // hp, ataque, cadência(s), alcance, velocidade, escala
   heroi:{hp:140,atk:16,rate:.8,range:1.3,spd:3.25,sc:1.25},
   catapulta:{hp:120,atk:38,rate:4.2,range:15,spd:1.69,sc:1.1},
   dragao:{hp:520,atk:22,rate:1.3,range:8,spd:7.15,sc:1.15},
-  boss:{hp:3200,atk:45,rate:2.2,range:3.4,spd:1.43,sc:1.5}};
+  boss:{hp:3200,atk:28,rate:2.2,range:3.4,spd:1.43,sc:1.5}};
 const units=[],projs=[],parts=[];
 let uid=1;
 function teamMul(t){const T=TEAMS[t];if(!T)return{a:1,h:1};
@@ -782,6 +784,7 @@ function spawn(type,team,opt){opt=opt||{};const S=STATS[type];
     sc:S.sc*(opt.sc||1),cd:rnd(0,S.rate),scan:rnd(0,.4),target:null,alive:true,anim:Math.random()*6,fly:type==='dragao',
     mission:opt.mission||(Math.random()<.55?'centro':'invadir'),enemy:opt.enemy!=null?opt.enemy:pickEnemy(team),player:opt.player||null,born:G.t,
     rage:0,life:opt.life||0,hitT:0,lvl:opt.lvl||0};
+  if(opt.nv>1){u.nv=opt.nv;const b=1+(opt.nv-1)*.35;u.max*=b;u.hp=u.max;u.atk*=b;u.sc*=1+(opt.nv-1)*.08;}
   if(u.fly){u.y=6;u.x=T.bx;u.z=T.bz;}
   if(type==='boss'){u.y=0;}
   units.push(u);return u;}
@@ -793,6 +796,9 @@ function goalOf(u){
   if(u.type==='boss')return{x:0,z:0};
   if(u.team<0){const d=Math.hypot(u.hx-u.x,u.hz-u.z);return d<2.5?{x:u.x,z:u.z,hold:true}:{x:u.hx,z:u.hz};}
   const T=TEAMS[u.team];
+  if(u.mission==='defender'){if(u.defUntil&&G.t>u.defUntil){u.mission='invadir';u.defUntil=0;}
+    else{const gx=T.bx+T.dx*5,gz=T.bz+T.dz*5,d=Math.hypot(gx-u.x,gz-u.z);return d<2?{x:u.x,z:u.z,hold:true}:{x:gx,z:gz};}}
+  if(G.boss&&G.boss.alive)return{x:G.boss.x,z:G.boss.z};   // Boss no centro: todo mundo vai nele primeiro
   if(u.mission==='centro'||u.enemy<0||!TEAMS[u.enemy].alive){
     if(u.enemy>=0&&!TEAMS[u.enemy].alive&&u.mission==='invadir')u.enemy=pickEnemy(u.team);
     const d2=Math.hypot(u.x,u.z);
@@ -839,7 +845,8 @@ function tickUnit(u,dt){
   if(u.life&&G.t-u.born>u.life){u.alive=false;burst(u.x,u.y,u.z,14,TEAMS[u.team].cor,1);return;}
   const mul=u.team>=0?teamMul(u.team).a:1,rg=u.rage>0?1.8:1;
   if(u.scan<=0){u.scan=.35+Math.random()*.15;
-    u.target=nearestEnemy(u,u.type==='dragao'?16:u.type==='catapulta'?u.range:u.type==='boss'?9:u.monster?8:Math.max(5.5,u.range+1.5));}
+    u.target=nearestEnemy(u,u.type==='dragao'?16:u.type==='catapulta'?u.range:u.type==='boss'?9:u.monster?8:Math.max(5.5,u.range+1.5));
+    if(u.team>=0&&G.boss&&G.boss.alive&&u.mission!=='defender'&&(!u.target||u.target.team>=0))u.target=G.boss;}
   let tx,tz,stop=false;
   const tg=u.target&&u.target.alive?u.target:null;
   const goal=goalOf(u);
@@ -889,8 +896,8 @@ function tickProj(dt){for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.t+=d
     if(p.throne!=null){damageThrone(p.throne,p.dmg,p.src);burst(p.tx,p.ty,p.tz,10,0xc9b28a,1);if(p.kind==='pedra')sfx('impact');continue;}
     if(p.area>0){areaDmg(p.tx,p.tz,p.area,p.dmg,p.src);burst(p.tx,p.ty+.3,p.tz,14,0xb9a27a,1.2);sfx('impact');}
     else if(p.target&&p.target.alive)hit(p.target,p.dmg,p.src);}}}
-function areaDmg(x,z,r,dmg,src,airToo){for(const v of units){if(!v.alive||v.team===src.team)continue;if(v.fly&&!airToo)continue;
-  const d=Math.hypot(v.x-x,v.z-z);if(d<r)hit(v,dmg*(1-d/r*.5),src);}}
+function areaDmg(x,z,r,dmg,src,airToo,maxN){let n=0;for(const v of units){if(!v.alive||v.team===src.team)continue;if(v.fly&&!airToo)continue;
+  const d=Math.hypot(v.x-x,v.z-z);if(d<r){hit(v,dmg*(1-d/r*.5),src);if(maxN&&++n>=maxN)break;}}}
 function breath(u,x,y,z,dmg,throne){sfx('fire');
   for(let k=0;k<16;k++){const t=k/16;const px=lerp(u.x,x,t),pz=lerp(u.z,z,t),py=lerp(u.y,y,t);
     addPart(px+rnd(-.4,.4),py+rnd(-.3,.3),pz+rnd(-.4,.4),rnd(-.5,.5),rnd(.2,1),rnd(-.5,.5),.5+t*.5,pick([0xff8a1a,0xffc23a,0xff5a10]),.35+t*.25);}
@@ -911,7 +918,7 @@ const G={t:0,phase:'jogo',endAt:0,flag:{owner:-1,prog:[0,0,0,0],hold:0,holdT:0},
   lastBot:0,nextBot:20,guideAt:CONFIG.guiaCadaSeg,players:{},intensity:0};
 function resetMatch(){
   for(const u of units)u.alive=false;units.length=0;projs.length=0;parts.length=0;
-  for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,
+  for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,like250:0,cls:0,
     warned50:false,warned25:false,lastAlert:0,lastHit:-99,fallT:0,bossPts:0});}
   nextAmbush=rnd(44,64);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),guideAt:8,intensity:0});
   G.flag={owner:-1,prog:[0,0,0,0],hold:0,holdT:0};
@@ -929,10 +936,10 @@ function tickGame(dt){
   // tropas saem das bases
   for(const T of TEAMS){if(!T.alive)continue;T.spawnT-=dt;T.likeMom*=Math.pow(.5,dt/12);
     const every=cl(3.6-T.likeMom*.02-teamPlayers(T.i)*.08,1.2,3.6);
-    if(T.spawnT<=0){T.spawnT=every;spawn('guerreiro',T.i);}}   // tropa automática: só soldado nível 1
+    if(T.spawnT<=0){T.spawnT=every;spawn(nextClass(T),T.i);}}   // tropa automática: alterna espadachim e arqueiro (nível 1)
   // heróis dos jogadores renascem
   for(const id in G.players){const p=G.players[id];if(p.team==null||!TEAMS[p.team].alive)continue;
-    if(!p.hero&&G.t>=p.respawn&&heroCount()<40){p.hero=spawn('heroi',p.team,{player:p,force:true,mission:'invadir',sc:1+Math.min(p.lvl,10)*.06,lvl:p.lvl});if(p.hero)p.hero.atk=STATS.heroi.atk*(1+p.lvl*.1);
+    if(!p.hero&&G.t>=p.respawn&&heroCount()<40){p.hero=spawn('heroi',p.team,{player:p,force:true,mission:p.defUntil>G.t?'defender':'invadir',sc:1+Math.min(p.lvl,10)*.06,lvl:p.lvl});if(p.hero){p.hero.atk=STATS.heroi.atk*(1+p.lvl*.1);if(p.defUntil>G.t)p.hero.defUntil=p.defUntil;}
       if(p.hero&&p.showCam){p.showCam=false;camEvent(p.hero.x,p.hero.z,4,'entra'+p.id,p.hero);}}
     if(p.hero&&!p.hero.alive)p.hero=null;}
   for(const u of units)if(u.alive)tickUnit(u,dt);
@@ -944,6 +951,7 @@ function tickGame(dt){
   for(const bt of CONFIG.bossEm){if(G.t>=bt&&!G.bossDone.includes(bt)){G.bossDone.push(bt);spawnBoss();}}
   // bots mostram tudo (menos quando há gente de verdade)
   const real=Object.keys(G.players).length;
+  if(G.boss&&G.boss.alive)G.nextBot=Math.max(G.nextBot,G.t+8);   // Boss ativo: eventos secundários pausados
   if(G.t>=G.nextBot){G.nextBot=G.t+rnd(CONFIG.bots.eventoSeg[0],CONFIG.bots.eventoSeg[1])*(real>3?3:real>0?1.6:1);botEvent();}
   // guia de comandos
   if(G.t>=G.guideAt){G.guideAt=G.t+CONFIG.guiaCadaSeg;showGuide();}
@@ -958,6 +966,8 @@ function tickGame(dt){
   let fight=0;for(const u of units)if(u.alive&&u.target&&u.target.alive)fight++;
   G.intensity=lerp(G.intensity,cl(fight/40+(G.boss?.5:0)+TEAMS.some(t=>t.alive&&G.t-t.lastHit<3)*.3,0,1),dt*.5);
 }
+const CLASSES=['guerreiro','arqueiro'];   // tropas comuns (catapulta e dragão só por presente; cavaleiro por curtidas/presente/Boss)
+function nextClass(T){T.cls=((T.cls||0)+1)%CLASSES.length;return CLASSES[T.cls];}
 function teamPlayers(t){let n=0;for(const id in G.players)if(G.players[id].team===t)n++;return n;}
 function heroCount(){let n=0;for(const u of units)if(u.alive&&u.type==='heroi')n++;return n;}
 function tickFlag(dt){const F=G.flag,cnt=[0,0,0,0];let bossIn=false;
@@ -971,15 +981,18 @@ function tickFlag(dt){const F=G.flag,cnt=[0,0,0,0];let bossIn=false;
   else for(let i=0;i<4;i++)F.prog[i]=Math.max(0,F.prog[i]-dt*.5);
   if(F.owner>=0){const T=TEAMS[F.owner];if(!T.alive){F.owner=-1;F.hold=0;}else{T.flagT+=dt;
     if(present.length===0||present.includes(F.owner))F.hold+=dt;else F.hold=Math.max(0,F.hold-dt*3);}}}
-function spawnBoss(){const b=spawn('boss',-1,{x:0,z:0,force:true});if(!b)return;b.y=1;G.boss=b;G.bossDmg={};
+function spawnBoss(){if(G.boss&&G.boss.alive)return;if(units.some(u=>u.alive&&u.type==='boss'))return;const b=spawn('boss',-1,{x:0,z:0,force:true});if(!b)return;b.y=1;G.boss=b;G.bossDmg={};
   const lvl=Object.keys(G.players).length;b.hp=b.max=STATS.boss.hp*(1+Math.min(lvl,20)*.05);
   announce('👹 O COLOSSO DE PEDRA despertou no centro!','#ff8a3a',3);sfx('bossIn');camEvent(0,0,9,'boss');burst(0,3,0,40,0xff6a1a,2);}
 function bossDown(src){G.boss=null;let best=-1,bv=0;for(const k in G.bossDmg)if(G.bossDmg[k]>bv){bv=G.bossDmg[k];best=+k;}
   if(src&&src.team>=0&&best<0)best=src.team;
   if(best<0||!TEAMS[best].alive)return;const T=TEAMS[best];
-  T.buffUntil=G.t+30;T.lvl=Math.min(6,T.lvl+1);T.bossPts=(T.bossPts||0)+40;
-  for(let k=0;k<4;k++)spawn('cavaleiro',best,{force:true,mission:'invadir'});spawn('dragao',best,{force:true,life:30,mission:'invadir'});
-  announce('🏆 '+T.nome+' derrubou o Colosso! Bônus: +força, cavalaria e dragão',T.css,3.2);sfx('bonus');camEvent(0,0,8,'bossDown');}
+  T.bossPts=(T.bossPts||0)+40;
+  // espólio: quem mais bateu leva 2 catapultas + 2 cavaleiros; quem ajudou leva 1 catapulta + 2 cavaleiros (sem dragão)
+  for(let k=0;k<2;k++){spawn('catapulta',best,{force:true,mission:'invadir'});spawn('cavaleiro',best,{force:true,mission:'invadir'});}
+  for(const k in G.bossDmg){const i=+k;if(i===best||!TEAMS[i]||!TEAMS[i].alive||!(G.bossDmg[k]>0))continue;
+    TEAMS[i].bossPts=(TEAMS[i].bossPts||0)+15;spawn('catapulta',i,{force:true,mission:'invadir'});for(let j=0;j<2;j++)spawn('cavaleiro',i,{force:true,mission:'invadir'});}
+  announce('🏆 '+T.nome+' derrubou o Colosso! Espólio: 2 catapultas e 2 cavaleiros. Quem ajudou ganha 1 catapulta e 2 cavaleiros',T.css,3.6);sfx('bonus');camEvent(0,0,8,'bossDown');}
 function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;sfx(win?'victory':'fall');
   const rows=TEAMS.slice().sort((a,b)=>(b.alive-a.alive)||(score(b)-score(a)));
   let mvp=null;for(const id in G.players){const p=G.players[id];if(!mvp||p.dmg>mvp.dmg)mvp=p;}
@@ -990,14 +1003,14 @@ function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;sfx(win?'victory':'fall')
   $('end').hidden=false;G.round++;if(win)camEvent(win.bx,win.bz,7,'vitoria');}
 /* bots: só soldadinhos nível 1 (dragão, catapulta, cavalaria e armadura são só de presente de verdade) */
 function botEvent(){const L=aliveTeams();if(!L.length)return;const T=pick(L);
-  for(let k=0;k<2;k++)spawn('guerreiro',T.i,{mission:'invadir'});}
+  for(let k=0;k<2;k++)spawn(nextClass(T),T.i,{mission:'invadir'});}
 
 /* ---------- jogadores (comentários, curtidas, presentes) ---------- */
 const cool={};
 function onCool(id,cmd,sec){const k=id+'|'+cmd,n=performance.now();if(cool[k]&&n-cool[k]<sec*1000)return true;cool[k]=n;return false;}
 function teamFromWord(w){for(const [k,L] of Object.entries(CONFIG.reinos))if(L.includes(w))return 'abcd'.indexOf(k);return -1;}
 function smallestTeam(){const L=aliveTeams();if(!L.length)return 0;return L.slice().sort((a,b)=>teamPlayers(a.i)-teamPlayers(b.i)||Math.random()-.5)[0].i;}
-function playerOf(u,create){let p=G.players[u.id];if(!p&&create){p=G.players[u.id]={id:u.id,name:clean(u.name),photo:u.photo,team:null,hero:null,respawn:0,lvl:0,dmg:0,kills:0};}
+function playerOf(u,create){let p=G.players[u.id];if(!p&&create){p=G.players[u.id]={id:u.id,name:clean(u.name),photo:u.photo,team:null,hero:null,respawn:0,lvl:1,likes:0,dmg:0,kills:0};}   // líder nasce Nv.2 (lvl 1 = Nv.2)
   if(p&&u.name)p.name=clean(u.name);return p;}
 function join(u,t,silent){const p=playerOf(u,true);if(t<0||!TEAMS[t].alive)t=smallestTeam();
   if(p.team===t)return p;if(p.hero){p.hero.alive=false;p.hero=null;}p.team=t;p.respawn=G.t;p.showCam=true;
@@ -1005,32 +1018,55 @@ function join(u,t,silent){const p=playerOf(u,true);if(t<0||!TEAMS[t].alive)t=sma
   updCount();return p;}
 function onChat(u,txt){const w=norm(txt).split(' ').filter(Boolean);if(!w.length)return;const C=CONFIG.comandos,first=w[0].replace(/^!/,'');
   const is=c=>C[c].palavras.map(x=>x.replace(/^!/,'')).includes(first);
-  if(is('entrar')){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,w[1]?teamFromWord(w[1]):-1);return;}
+  if(is('entrar')||(w.length<=4&&w.some(x=>C.entrar.palavras.includes(x)&&x.length>1&&!['in','me','io'].includes(x)))){
+    if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;let t=-1;for(const x of w.slice(is('entrar')?1:0)){const k=teamFromWord(x);if(k>=0){t=k;break;}}
+    const p0=G.players[u.id];if(p0&&p0.team!=null&&t<0)return;join(u,t);return;}
+  if(is('voltar')){if(onCool(u.id,'voltar',C.voltar.esperaSeg))return;const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];
+    p.defUntil=G.t+25;if(p.hero&&p.hero.alive){p.hero.mission='defender';p.hero.defUntil=p.defUntil;p.hero.target=null;}
+    // puxa até 5 tropas do reino que estão mais perto do castelo para defender junto
+    units.filter(x=>x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'&&x.type!=='catapulta').sort((a,b)=>Math.hypot(a.x-T.bx,a.z-T.bz)-Math.hypot(b.x-T.bx,b.z-T.bz)).slice(0,5)
+      .forEach(x=>{x.mission='defender';x.defUntil=p.defUntil;x.target=null;});
+    popup('🛡️ '+p.name+' voltou para defender o '+T.nome,T.css,1.6);sfx('ok');return;}
   if(is('trocar')){if(onCool(u.id,'trocar',C.trocar.esperaSeg))return;join(u,w[1]?teamFromWord(w[1]):-1);return;}
   if(is('sair')){if(onCool(u.id,'sair',C.sair.esperaSeg))return;const p=G.players[u.id];if(!p)return;if(p.hero)p.hero.alive=false;
     delete G.players[u.id];popup('👋 '+p.name+' saiu da guerra','#ddd');updCount();return;}
   if(is('atacar')){if(onCool(u.id,'atacar',C.atacar.esperaSeg))return;const p=G.players[u.id]||join(u,-1,true);
-    if(p.hero&&p.hero.alive){p.hero.rage=5;p.hero.mission='invadir';sparks(p.hero.x,p.hero.y+1.5,p.hero.z);}
+    p.defUntil=0;if(p.hero&&p.hero.alive){p.hero.rage=5;p.hero.mission='invadir';p.hero.defUntil=0;sparks(p.hero.x,p.hero.y+1.5,p.hero.z);}
+    for(const x of units)if(x.alive&&x.team===p.team&&x.mission==='defender'&&!x.player){x.mission='invadir';x.defUntil=0;}
     spawn('guerreiro',p.team,{mission:'invadir'});TEAMS[p.team].likeMom+=6;popup('⚔️ '+p.name+' atacou!',TEAMS[p.team].css,1.2);sfx('ok');return;}
-  if(w.length===1&&teamFromWord(first)>=0&&first.length>1){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,teamFromWord(first));}
+  if(w.length===1&&teamFromWord(first)>=0){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,teamFromWord(first));}
 }
 function onLike(u,n){const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];if(!T)return;
   T.likeMom+=n;T.likeAcc+=n;
-  while(T.likeAcc>=CONFIG.curtidas.tropaACada){T.likeAcc-=CONFIG.curtidas.tropaACada;spawn(Math.random()<.7?'guerreiro':'arqueiro',T.i,{mission:'invadir'});}
-  hearts(T.i,Math.min(4,1+Math.floor(n/6)));domHearts(T,Math.min(6,2+Math.floor(n/5)));likeChip(p,n);
-  // a cada 50 curtidas do jogador, o soldado dele evolui um nível
+  while(T.likeAcc>=CONFIG.curtidas.tropaACada){T.likeAcc-=CONFIG.curtidas.tropaACada;spawn(nextClass(T),T.i,{mission:'invadir'});}
+  T.like250+=n;while(T.like250>=CONFIG.curtidas.cavalariaACada){T.like250-=CONFIG.curtidas.cavalariaACada;
+    for(let k=0;k<2;k++)spawn('cavaleiro',T.i,{force:true,mission:'invadir'});
+    announce('🐎 250 curtidas do Reino '+T.nome+'! 2 cavaleiros saíram do castelo',T.css,2.6);sfx('gift2');camEvent(T.exitX,T.exitZ,3,'cerco');}
+  hearts(T.i,Math.min(4,1+Math.floor(n/6)));if(typeof domHearts==='function')domHearts(T,Math.min(6,2+Math.floor(n/5)));likeChip(p,n);
+  // a cada 100 curtidas do jogador, o líder dele sobe um nível
   p.likes=(p.likes||0)+n;const E=CONFIG.curtidas.evoluiACada;
   while(p.likes>=E){p.likes-=E;if(p.lvl>=10)break;p.lvl++;
     if(p.hero&&p.hero.alive){const h=p.hero;h.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);h.max+=20;h.hp=h.max;h.atk=STATS.heroi.atk*(1+p.lvl*.1);h.lvl=p.lvl;burst(h.x,2,h.z,14,T.cor,1);}
-    popup('⬆️ '+p.name+' evoluiu: soldado nível '+(p.lvl+1),T.css,2.2);sfx('ok');}
+    popup('⬆️ '+p.name+' subiu para Nv.'+(p.lvl+1),T.css,2.2);sfx('ok');}
   if(p.hero&&p.hero.alive)p.hero.rage=Math.max(p.hero.rage,1.5);}
 function tierOf(dia,name){const nm=String(name||'').toLowerCase().trim(),P=CONFIG.presentes;
   if(P.porNome[nm])return P.porNome[nm];if(dia>P.medioAte)return 'pesado';if(dia>P.leveAte)return 'medio';return 'leve';}
-function onGift(u,dia,count,name){const p=G.players[u.id]||join(u,-1,true);if(!TEAMS[p.team].alive)join(u,-1,true);
+function onGift(u,dia,count,name,rc){const p=G.players[u.id]||join(u,-1,true);if(!TEAMS[p.team].alive)join(u,-1,true);
+  if(/^(rose|rosa)$/i.test(String(name||'').trim()))return roseGift(p,count,rc||count);
   const tier=tierOf(dia,name);
   if(tier==='pesado'){for(let k=0;k<Math.min(count,3);k++)giftEffect(p.team,'pesado',p,name);}
   else if(tier==='medio'){for(let k=0;k<Math.min(count,3);k++)giftEffect(p.team,'medio',p,name);}
   else giftEffect(p.team,'leve',p,name,Math.min(count,10));}
+/* rosas: 1 = soldado Nv.2 · 5 = soldado Nv.3 · 10 = 2 cavaleiros (classe do soldado sorteada) */
+function roseGift(p,n,total){const t=p.team,T=TEAMS[t];if(!T||!T.alive)return;let lv2=0,lv3=0,cav=0;
+  if(n>1){cav=Math.floor(n/10);let r=n%10;lv3=Math.floor(r/5);lv2=r%5;}               // várias rosas na mesma ação
+  else{const k=total||1;if(k%10===0)cav=1;else if(k%5===0)lv3=1;else lv2=1;}         // combo: cada rosa na hora, a 5ª e a 10ª valem mais
+  cav=Math.min(cav,3);lv3=Math.min(lv3,4);lv2=Math.min(lv2,6);
+  for(let i=0;i<cav;i++)for(let k=0;k<2;k++)spawn('cavaleiro',t,{force:true,mission:'invadir'});
+  for(let i=0;i<lv3;i++)spawn(Math.random()<.5?'guerreiro':'arqueiro',t,{force:true,mission:'invadir',nv:3});
+  for(let i=0;i<lv2;i++)spawn(Math.random()<.5?'guerreiro':'arqueiro',t,{force:true,mission:'invadir',nv:2});
+  const txt=cav?(cav*2)+' cavaleiros':lv3?'soldado Nv.3':'soldado Nv.2';
+  giftPop('🌹',p.name+' mandou rosa!','+'+txt,T,false,p);sfx(cav?'gift2':'gift');burst(T.bx,6,T.bz,10,T.cor,1);}
 function giftEffect(t,tier,p,name,n){const T=TEAMS[t];if(!T||!T.alive)return;n=n||1;const who=p?p.name:'';
   if(tier==='leve'){for(let k=0;k<Math.min(2+n,8);k++)spawn(Math.random()<.6?'guerreiro':'arqueiro',t,{force:k<3,mission:'invadir'});
     if(p){p.lvl=Math.min(10,p.lvl+1);if(p.hero&&p.hero.alive){p.hero.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);p.hero.atk=STATS.heroi.atk*(1+p.lvl*.1);p.hero.lvl=p.lvl;p.hero.max+=20;p.hero.hp=p.hero.max;}}
@@ -1138,13 +1174,21 @@ function connect(u,k,auto){clearTimeout(wsTimer);wsCfg={u,k};setStatus((auto?'Re
   let s;try{s=new WebSocket('wss://ws.eulerstream.com?uniqueId='+encodeURIComponent(u)+'&apiKey='+encodeURIComponent(k)+'&features.rawMessages=false');}catch(e){return retry('Falha ao abrir');}
   ws=s;s.onopen=()=>{if(ws!==s)return;wsTry=0;setStatus('🟢 Ao vivo: @'+u);popup('🟢 Conectado à live @'+u,'#4fd25a');};
   s.onmessage=async e=>{let d=e.data;try{if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);}catch(_){}
-    for(const f of parseFrame(d))for(const m of msgsOf(f)){try{handleItem(m);}catch(err){console.error('[trono] evento',err);}}};
+    const all=[];for(const f of parseFrame(d))for(const m of msgsOf(f))all.push(m);
+    // chat e presentes primeiro (entrada na hora), curtidas vão para o contador
+    for(const pass of [0,1])for(const m of all){if(isLikeItem(m)!==(pass===1))continue;try{handleItem(m);}catch(err){console.error('[trono] evento',err);}}};
   s.onclose=e=>{if(ws!==s)return;const r=(e.code+' '+(e.reason||'')).toLowerCase();
     if(/api key|unauthori|4401|401|invalid/.test(r)){setStatus('🔴 Chave inválida ('+e.code+'). Confira a chave do Euler.');return;}
     retry('🟠 '+(/offline|not live|4404/.test(r)?'Live fechada':'Caiu ('+e.code+')'));};
   function retry(msg){const d=Math.min(60000,2000*Math.pow(2,Math.min(wsTry++,5)));setStatus(msg+' · tentando em '+Math.round(d/1000)+'s');
     wsTimer=setTimeout(()=>wsCfg&&connect(wsCfg.u,wsCfg.k,true),d);}}
 addEventListener('online',()=>{if(wsCfg&&(!ws||ws.readyState>1)){wsTry=0;connect(wsCfg.u,wsCfg.k,true);}});
+/* curtidas nunca seguram o chat: somam num contador e são aplicadas em lote */
+const likeQ=new Map();
+function queueLike(u,n){const e=likeQ.get(u.id);if(e){e.n+=n;e.u=u;}else likeQ.set(u.id,{u,n});}
+function flushLikes(){if(!likeQ.size)return;const L=[...likeQ.values()];likeQ.clear();for(const e of L){try{onLike(e.u,e.n);}catch(err){console.error('[trono] curtida',err);}}}
+setInterval(flushLikes,CONFIG.curtidas.loteSeg*1000);
+function isLikeItem(m){return /like/i.test(typeOf(m))&&!/gift/i.test(typeOf(m));}
 function handleItem(m){const type=typeOf(m);let d=m.data&&typeof m.data==='object'&&!Array.isArray(m.data)?m.data:m;
   if(d.data&&typeof d.data==='object'&&!d.user&&(d.data.user||d.data.comment!=null))d=d.data;
   const u=userOf(d,m);if(!u||u.id==='anon')return;u.id=u.uq?'uq:'+u.uq.toLowerCase():u.id;evN++;
@@ -1156,8 +1200,8 @@ function handleItem(m){const type=typeOf(m);let d=m.data&&typeof m.data==='objec
     // combo: aplica só o que é novo (mostra na hora, sem contar duas vezes)
     const key=u.id+'|'+gid,prev=streak[key]||0,delta=Math.max(0,rc-prev);
     if(streaking)streak[key]=rc;else delete streak[key];
-    if(delta>0)onGift(u,dia,delta,name);return;}
-  if(/like/i.test(type)){onLike(u,Math.min(200,fanNum(d.likeCount,d.count,m.likeCount)||1));return;}
+    if(delta>0)onGift(u,dia,delta,name,rc);return;}
+  if(/like/i.test(type)){queueLike(u,Math.min(200,fanNum(d.likeCount,d.count,m.likeCount)||1));return;}
   const txt=textOf(d,m);if(txt&&(/chat|comment/i.test(type)||!type))onChat(u,txt);}
 
 /* ---------- interface ---------- */
@@ -1180,7 +1224,7 @@ function bindUI(){
   const fake=()=>({id:'t'+ri(1,9),name:pick(['Juninho','Gabi','Tio Zé','Mari','Pedrão','Duda','Rafa','Bia','Caio']),uq:''});
   $('tJ').onclick=()=>{const u=fake();onChat(u,'entrar '+pick(['a','b','c','d']));};
   $('tA').onclick=()=>{const ids=Object.keys(G.players);const p=ids.length?G.players[pick(ids)]:null;onChat(p?{id:p.id,name:p.name}:fake(),'atacar');};
-  $('tL').onclick=()=>onLike(fake(),15);
+  $('tL').onclick=()=>queueLike(fake(),15);
   $('tG1').onclick=()=>onGift(fake(),1,1,'Rose');$('tG2').onclick=()=>onGift(fake(),30,1,'Perfume');$('tG3').onclick=()=>onGift(fake(),500,1,'Lion');
   $('tstB').onclick=()=>{const t=$('tbar');t.hidden=!t.hidden;$('tstB').classList.toggle('act',!t.hidden);};
   $('tS').onclick=()=>{const ids=Object.keys(G.players);if(ids.length){const p=G.players[ids[0]];onChat({id:p.id,name:p.name},'sair');}};
@@ -1211,8 +1255,7 @@ function tickBoss(u,dt){
   if(S.mode==='walk'){
     if(G.t>S.next){S.next=G.t+rnd(5,8);
       const alive=TEAMS.filter(t=>t.alive);
-      if(alive.length&&Math.random()<.35){const T=pick(alive);S.gx=T.bx*.7;S.gz=T.bz*.7;S.throne=T.i;} // ameaça um reino
-      else{const a=rnd(0,Math.PI*2),r=rnd(3,16);S.gx=Math.cos(a)*r;S.gz=Math.sin(a)*r;S.throne=null;}}
+      {const a=rnd(0,Math.PI*2),r=rnd(0,4);S.gx=Math.cos(a)*r;S.gz=Math.sin(a)*r;S.throne=null;}}   // fica no centro
     const tg=nearestEnemy(u,16);let tx=S.gx,tz=S.gz;
     if(tg){const d=Math.hypot(tg.x-u.x,tg.z-u.z);
       let near=0;for(const v of units)if(v.alive&&v.team>=0&&!v.fly&&Math.hypot(v.x-u.x,v.z-u.z)<5)near++;
@@ -1220,7 +1263,7 @@ function tickBoss(u,dt){
         if(near>=4&&G.t>S.stomp){S.mode='wind';S.kind='stomp';S.t=0;}
         else if(d<3.8){S.mode='wind';S.kind='slam';S.t=0;S.tx=tg.x;S.tz=tg.z;}
         else if(d>5.5&&Math.random()<.5){S.mode='wind';S.kind='throw';S.t=0;S.tx=tg.x;S.tz=tg.z;}}
-      if(d<9){tx=tg.x;tz=tg.z;}}
+      if(d<9&&Math.hypot(tg.x,tg.z)<6){tx=tg.x;tz=tg.z;}}
     else if(S.throne!=null&&TEAMS[S.throne].alive){const T=TEAMS[S.throne];
       if(Math.hypot(T.bx-u.x,T.bz-u.z)<9&&u.cd<=0){S.mode='wind';S.kind='slam';S.t=0;S.tx=T.bx*.85;S.tz=T.bz*.85;S.hitThrone=S.throne;}}
     if(S.mode==='walk'){const dx=tx-u.x,dz=tz-u.z,L=Math.hypot(dx,dz);S.moving=L>1.2;
@@ -1229,16 +1272,16 @@ function tickBoss(u,dt){
   else if(S.mode==='wind'){ // levanta os braços (dá tempo de ver o golpe vindo)
     const dur=S.kind==='stomp'?1:.75;
     if(S.tx!=null)u.yaw=Math.atan2(S.tx-u.x,S.tz-u.z);
-    if(S.kind!=='throw'&&S.t<dt*1.5)ring(S.kind==='stomp'?u.x:S.tx,S.kind==='stomp'?u.z:S.tz,S.kind==='stomp'?5.5:3.4,'rgba(255,60,30,.9)',dur); // aviso no chão
+    if(S.kind!=='throw'&&S.t<dt*1.5)ring(S.kind==='stomp'?u.x:S.tx,S.kind==='stomp'?u.z:S.tz,S.kind==='stomp'?3.8:2.4,'rgba(255,60,30,.9)',dur); // aviso no chão
     if(S.t>=dur){const a=u.atk;
-      if(S.kind==='slam'){areaDmg(S.tx,S.tz,3.4,a*1.3,u,true);ring(S.tx,S.tz,4.2,'#ffb43a',.7);burst(S.tx,.6,S.tz,26,0xff7a2a,1.6);shake(.9);sfx('boom');
+      if(S.kind==='slam'){areaDmg(S.tx,S.tz,2.4,a*1.1,u,true,4);ring(S.tx,S.tz,3,'#ffb43a',.7);burst(S.tx,.6,S.tz,26,0xff7a2a,1.6);shake(.9);sfx('boom');
         if(S.hitThrone!=null){damageThrone(S.hitThrone,a*2.2,u);S.hitThrone=null;}}
-      else if(S.kind==='stomp'){areaDmg(u.x,u.z,5.5,a*.9,u,false);ring(u.x,u.z,6.5,'#ffdf6a',.9);ring(u.x,u.z,4,'#ff7a2a',.6);burst(u.x,.4,u.z,34,0x8a847a,1.8);shake(1.2);sfx('boom');
-        for(const v of units)if(v.alive&&v.team>=0&&!v.fly){const dx=v.x-u.x,dz=v.z-u.z,d=Math.hypot(dx,dz);if(d<5.5&&d>0){v.x+=dx/d*2;v.z+=dz/d*2;}}S.stomp=G.t+rnd(9,13);}
-      else{shoot(u,S.tx,0,S.tz,'pedra',a*.9,3,null);projs[projs.length-1].big=true;sfx('catapult');shake(.3);}
+      else if(S.kind==='stomp'){areaDmg(u.x,u.z,3.8,a*.6,u,false,5);ring(u.x,u.z,4.5,'#ffdf6a',.9);ring(u.x,u.z,3,'#ff7a2a',.6);burst(u.x,.4,u.z,34,0x8a847a,1.8);shake(1.2);sfx('boom');
+        for(const v of units)if(v.alive&&v.team>=0&&!v.fly){const dx=v.x-u.x,dz=v.z-u.z,d=Math.hypot(dx,dz);if(d<3.8&&d>0){v.x+=dx/d*1.5;v.z+=dz/d*1.5;}}S.stomp=G.t+rnd(9,13);}
+      else{shoot(u,S.tx,0,S.tz,'pedra',a*.7,1.8,null);projs[projs.length-1].big=true;sfx('catapult');shake(.3);}
       u.cd=STATS.boss.rate;S.mode='rec';S.t=0;}}
   else if(S.mode==='rec'){if(S.t>.55){S.mode='walk';S.t=0;S.tx=null;}}
-  u.x=cl(u.x,-H0+3,H0-3);u.z=cl(u.z,-H0+3,H0-3);u.y=0;
+  {const r=Math.hypot(u.x,u.z);if(r>6){u.x*=6/r;u.z*=6/r;}}u.y=0;   // nunca sai do centro
 }
 
 /* ---------- surpresas nos caminhos: emboscadas de criaturas místicas (neutras, atacam todos) ---------- */
@@ -1259,7 +1302,7 @@ function ambush(kind,lane){const L=TEAMS.filter(t=>t.alive);if(!L.length)return;
   for(let i=0;i<M.n;i++){const u=spawn(kind,-1,{x:hx+rnd(-1.5,1.5),z:hz+rnd(-1.5,1.5),force:true});if(u){u.hx=hx;u.hz=hz;u.monster=kind;}}
   burst(hx,.5,hz,24,kind==='serpente'?0x5eff3a:kind==='troll'?0x6a8a3a:0x5a3a7a,1.5);ring(hx,hz,4,'rgba(170,90,255,.9)',.8);
   announce(M.emo+' EMBOSCADA! '+M.nome+' no caminho do Reino '+T.nome,'#c48bff',2.6);sfx('alert');camEvent(hx,hz,6,'emb'+kind);}
-function tickAmbush(){if(G.t<15)return;
+function tickAmbush(){if(G.t<15)return;if(G.boss&&G.boss.alive){nextAmbush=Math.max(nextAmbush,G.t+20);return;}
   if(G.t>=nextAmbush){nextAmbush=G.t+rnd(48,76);if(units.filter(u=>u.alive&&u.monster).length<6)ambush();}}
 function monsterDown(v,src){if(!src||src.team<0)return;const T=TEAMS[src.team],M=MONST[v.monster];if(!M)return;
   T.bossPts=(T.bossPts||0)+M.bonus/(M.n>1?M.n:1);
@@ -1604,7 +1647,7 @@ function drawAll(){const g=ctx;g.setTransform(DPR,0,0,DPR,0,0);
   g.globalAlpha=1;
   // nomes dos líderes
   g.font='800 '+Math.round(11+2*vis)+'px system-ui,sans-serif';
-  for(const u of units){if(!u.alive||!u.player)continue;const [x,y]=toS(u.x,u.z,u.y);const ty=y-86*k*u.sc*1.05-6,nm=u.player.name,w=g.measureText(nm).width+12;
+  for(const u of units){if(!u.alive||!u.player)continue;const [x,y]=toS(u.x,u.z,u.y);const ty=y-86*k*u.sc*1.05-6,nm=(u.type==='heroi'?'Nv.'+((u.player.lvl||0)+1)+' ':'')+u.player.name,w=g.measureText(nm).width+12;
     g.fillStyle='rgba(10,6,4,.78)';g.beginPath();rr(g,x-w/2,ty-9,w,18,9);g.fill();g.strokeStyle=TEAMS[u.team].css;g.lineWidth=2;g.stroke();
     g.fillStyle='#fff';g.fillText(nm,x,ty+.5);}
 }
@@ -1635,6 +1678,7 @@ function drawUnit(g,u,k){const [x,y]=toS(u.x,u.z,u.y);const t=G.t;
   g.restore();
   const T=TEAMS[u.team];
   if(T&&(G.t<T.buffUntil)){g.strokeStyle='rgba(255,215,80,.8)';g.lineWidth=2;g.beginPath();g.ellipse(x,y,12*sc*2.2,5*sc*2.2,0,0,Math.PI*2);g.stroke();}
+  if(u.nv>1&&!u.player){g.font='800 '+Math.round(9*k*2)+'px system-ui,sans-serif';g.textAlign='center';g.fillStyle='#ffe27a';g.strokeStyle='#000';g.lineWidth=3;const ly=y-s.ay*sc-10;g.strokeText('Nv'+u.nv,x,ly);g.fillText('Nv'+u.nv,x,ly);}
   if(u.rage>0){g.fillStyle='rgba(255,210,80,.9)';g.font=Math.round(12*k*2)+'px serif';g.textAlign='center';g.fillText('🔥',x,y-s.ay*sc-4);}
   if(u.hp<u.max&&u.type!=='guerreiro'&&u.type!=='boss'){const w=26*sc*2,hy=y-s.ay*sc-8;g.fillStyle=OL;g.fillRect(x-w/2-1,hy-1,w+2,6);g.fillStyle=T?T.css:'#ff6a14';g.fillRect(x-w/2,hy,w*u.hp/u.max,4);}}
 function drawDragon(g,u,x,y,k){const T=TEAMS[u.team],tc=T.css,td=shade(tc,-.45),sc=k*2.4*u.sc,fl=Math.sin(u.anim*1.2);
