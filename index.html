@@ -104,7 +104,7 @@ button{font:inherit;cursor:pointer}
   <tr><td>💬 atacar</td><td>avança na batalha</td></tr>
   <tr><td>💬 voltar</td><td>defende seu castelo</td></tr>
   <tr><td>💬 sair</td><td>sai da guerra</td></tr>
-  <tr><td>❤️ curtir</td><td>tropas · 250 = 🐎🐎</td></tr>
+  <tr><td>❤️ curtir</td><td>15 = 2 soldados · 250 = 🐎🐎</td></tr>
   <tr><td>🎁 presentes</td><td>🌹 soldado · catapulta · 🐉</td></tr></table></div>
 <div id="end" hidden><h2 id="endT"></h2><p id="endW"></p><ol id="endL"></ol><div id="endM"></div><p>Nova rodada em instantes…</p></div>
 <div id="foot">
@@ -638,9 +638,9 @@ const CONFIG={
   // comandos do chat (sem acento, minúsculo). Cada um tem espera própria por pessoa.
   comandos:{
     entrar:{palavras:['entrar','entra','entro','jogar','!entrar','eu','euu','me','join','joint','enter','play','yo','moi','ich','io','unirme','participar','quero','in'],esperaSeg:3},
-    voltar:{palavras:['voltar','volta','!voltar','defender','defende','defesa','recuar','back','defend'],esperaSeg:6},
-    atacar:{palavras:['atacar','ataque','atk','!atacar','avancar'],esperaSeg:8},
-    sair:{palavras:['sair','!sair'],esperaSeg:10},
+    voltar:{palavras:['voltar','volta','volte','volto','voltem','!voltar','defender','defende','defesa','recuar','recua','back','defend'],esperaSeg:3},
+    atacar:{palavras:['atacar','ataca','ataquem','ataque','atk','!atacar','avancar','avanca','attack'],esperaSeg:3},
+    sair:{palavras:['sair','sai','saio','!sair'],esperaSeg:4},
     trocar:{palavras:['trocar','mudar','!trocar'],esperaSeg:15}
   },
   // nomes aceitos para cada reino: "entrar a", "entrar vermelho", "trocar azul"...
@@ -655,7 +655,7 @@ const CONFIG={
              'perfume':'medio','doughnut':'medio','donut':'medio','hand hearts':'medio',
              'galaxy':'pesado','lion':'pesado','universe':'pesado','dragon flower':'pesado','rosa-dragão':'pesado'}
   },
-  curtidas:{tropaACada:40,cavalariaACada:250,evoluiACada:100,loteSeg:2.5},   // 40 curtidas de um reino = 1 tropa · 250 = 2 cavaleiros · 100 curtidas de um jogador = líder sobe 1 nível · curtidas processadas em lote
+  curtidas:{tropaACada:15,tropasPorVez:2,cavalariaACada:250,evoluiACada:100,loteSeg:2.5},   // 15 curtidas de um reino = 2 soldados · 250 = 2 cavaleiros · 100 curtidas de um jogador = líder sobe 1 nível · curtidas processadas em lote
   bots:{eventoSeg:[22,40]}     // sem jogadores: os bots "mandam presentes" nesse intervalo para mostrar tudo
 };
 
@@ -970,8 +970,9 @@ function tickGame(dt){
 }
 const CLASSES=['guerreiro','arqueiro'];   // tropas comuns (catapulta e dragão só por presente; cavaleiro por curtidas/presente/Boss)
 function nextClass(T){T.cls=((T.cls||0)+1)%CLASSES.length;return CLASSES[T.cls];}
+// coroa 👑 = jogador de MAIOR NÍVEL do reino (empate: quem deu mais dano, depois quem entrou primeiro)
 function leaderOf(t){let best=null;for(const id in G.players){const q=G.players[id];if(q.team!==t)continue;
-  if(!best||q.dmg>best.dmg||(q.dmg===best.dmg&&(q.joinT||0)<(best.joinT||0)))best=q;}return best;}
+  if(!best||q.lvl>best.lvl||(q.lvl===best.lvl&&(q.dmg>best.dmg||(q.dmg===best.dmg&&(q.joinT||0)<(best.joinT||0)))))best=q;}return best;}
 function isLeader(p){return !!p&&leaderOf(p.team)===p;}
 function say(p,txt){p.say=txt;p.sayUntil=G.t+3.2;}
 function teamPlayers(t){let n=0;for(const id in G.players)if(G.players[id].team===t)n++;return n;}
@@ -1022,15 +1023,23 @@ function join(u,t,silent){const p=playerOf(u,true);if(t<0||!TEAMS[t].alive)t=sma
   if(p.team===t)return p;if(p.hero){p.hero.alive=false;p.hero=null;}p.team=t;p.respawn=G.t;p.showCam=true;p.joinT=G.t;
   if(!silent){popup('🛡️ '+p.name+' entrou no '+TEAMS[t].nome,TEAMS[t].css);sfx('ok');}
   updCount();return p;}
-function onChat(u,txt){const w=norm(txt).split(' ').filter(Boolean);if(!w.length)return;const C=CONFIG.comandos,first=w[0].replace(/^!/,'');
-  const is=c=>C[c].palavras.map(x=>x.replace(/^!/,'')).includes(first);
+function troopCount(t){let n=0;for(const x of units)if(x.alive&&x.team===t&&x.type!=='dragao'&&!x.player)n++;return n;}
+function onChat(u,txt){const w=norm(txt).replace(/!/g,' ').split(' ').filter(Boolean);if(!w.length)return;const C=CONFIG.comandos;
+  const has=c=>C[c].palavras.map(x=>x.replace(/^!/,'')),inW=c=>has(c).includes(w[0])||(w.length<=6&&w.some(x=>has(c).includes(x)));
+  // comando em qualquer palavra da mensagem ("voltar!!", "bora atacar"); comandos valem antes da entrada
+  let cmd=null;for(const c of ['sair','voltar','atacar','trocar'])if(has(c).includes(w[0])){cmd=c;break;}
+  if(!cmd&&!has('entrar').includes(w[0]))for(const c of ['voltar','atacar','sair'])if(inW(c)){cmd=c;break;}
+  const first=cmd?has(cmd)[0]:w[0];const is=c=>cmd?c===cmd:has(c).includes(first);
+  const p00=G.players[u.id];
+  // quem já está num reino NUNCA troca de base sozinho: só com "trocar"
+  if(!cmd&&p00&&p00.team!=null&&TEAMS[p00.team]&&TEAMS[p00.team].alive)return;
   if(is('entrar')||(w.length<=4&&w.some(x=>C.entrar.palavras.includes(x)&&x.length>1&&!['in','me','io'].includes(x)))){
     if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;let t=-1;for(const x of w.slice(is('entrar')?1:0)){const k=teamFromWord(x);if(k>=0){t=k;break;}}
     const p0=G.players[u.id];if(p0&&p0.team!=null&&t<0)return;join(u,t);return;}
   if(is('voltar')){if(onCool(u.id,'voltar',C.voltar.esperaSeg))return;const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];
     p.defUntil=G.t+25;if(p.hero&&p.hero.alive){p.hero.mission='defender';p.hero.defUntil=p.defUntil;p.hero.target=null;}
     // ordem do líder: TODAS as tropas do reino recuam e defendem o castelo (e as que nascerem nesse tempo também)
-    if(isLeader(p)){T.defUntil=p.defUntil;T.atkUntil=0;   // só o líder coroado (quem mais deu dano) move a tropa toda
+    if(isLeader(p)){T.defUntil=p.defUntil;T.atkUntil=0;   // só o líder coroado (maior nível) move a tropa toda
     for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='defender';x.defUntil=p.defUntil;x.target=null;x.rage=0;}}
     say(p,'🛡️ VOLTAR!');
     popup((isLeader(p)?'👑 '+p.name+' mandou o '+T.nome+' defender':'🛡️ '+p.name+' voltou para defender'),T.css,1.6);sfx('ok');return;}
@@ -1046,12 +1055,13 @@ function onChat(u,txt){const w=norm(txt).split(' ').filter(Boolean);if(!w.length
     if(isLeader(p)){const T=TEAMS[p.team];T.defUntil=0;T.atkUntil=G.t+20;
      for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='invadir';x.defUntil=0;x.target=null;if(x.enemy<0||!TEAMS[x.enemy].alive)x.enemy=pickEnemy(p.team);}}
     say(p,'⚔️ ATACAR!');
-    spawn('guerreiro',p.team,{mission:'invadir'});TEAMS[p.team].likeMom+=6;popup('⚔️ '+p.name+' atacou!',TEAMS[p.team].css,1.2);sfx('ok');return;}
-  if(w.length===1&&teamFromWord(first)>=0){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,teamFromWord(first));}
+    if(!onCool(u.id,'atkSpawn',8))spawn('guerreiro',p.team,{mission:'invadir'});TEAMS[p.team].likeMom+=6;popup((isLeader(p)?'👑 '+p.name+' mandou o '+TEAMS[p.team].nome+' atacar':'⚔️ '+p.name+' atacou!'),TEAMS[p.team].css,1.2);sfx('ok');return;}
+  if(w.length===1&&teamFromWord(w[0])>=0&&!(p00&&p00.team!=null)){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,teamFromWord(w[0]));}
 }
 function onLike(u,n){const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];if(!T)return;
   T.likeMom+=n;T.likeAcc+=n;
-  while(T.likeAcc>=CONFIG.curtidas.tropaACada){T.likeAcc-=CONFIG.curtidas.tropaACada;spawn(nextClass(T),T.i,{mission:'invadir'});}
+  while(T.likeAcc>=CONFIG.curtidas.tropaACada){T.likeAcc-=CONFIG.curtidas.tropaACada;
+    for(let k=0;k<(CONFIG.curtidas.tropasPorVez||2);k++){if(troopCount(T.i)>=CONFIG.maxTropasPorReino+25)break;spawn(nextClass(T),T.i,{force:true,mission:'invadir'});}}
   T.like250+=n;while(T.like250>=CONFIG.curtidas.cavalariaACada){T.like250-=CONFIG.curtidas.cavalariaACada;
     for(let k=0;k<2;k++)spawn('cavaleiro',T.i,{force:true,mission:'invadir'});
     announce('🐎 250 curtidas do Reino '+T.nome+'! 2 cavaleiros saíram do castelo',T.css,2.6);sfx('gift2');camEvent(T.exitX,T.exitZ,3,'cerco');}
@@ -1202,9 +1212,22 @@ function queueLike(u,n){const e=likeQ.get(u.id);if(e){e.n+=n;e.u=u;}else likeQ.s
 function flushLikes(){if(!likeQ.size)return;const L=[...likeQ.values()];likeQ.clear();for(const e of L){try{onLike(e.u,e.n);}catch(err){console.error('[trono] curtida',err);}}}
 setInterval(flushLikes,CONFIG.curtidas.loteSeg*1000);
 function isLikeItem(m){return /like/i.test(typeOf(m))&&!/gift/i.test(typeOf(m));}
+/* mesma pessoa = mesmo jogador: o TikTok às vezes manda só o @, às vezes só o número da conta (curtida, presente, chat).
+   Sem isso a pessoa "virava outra": voltava ao Nv.2 e caía em outra base ao digitar um comando. */
+const ALIAS={};
+function resolveId(u){const uq=u.uq?'uq:'+u.uq.toLowerCase():'',ui=u.uid?String(u.uid):'';
+  if(uq&&ui){ALIAS[ui]=uq;const a=G.players[ui],b=G.players[uq];
+    if(a&&!b){G.players[uq]=a;a.id=uq;delete G.players[ui];}
+    else if(a&&b&&a!==b){b.lvl=Math.max(b.lvl,a.lvl);b.likes=(b.likes||0)+(a.likes||0);b.dmg=(b.dmg||0)+(a.dmg||0);if(a.hero)a.hero.alive=false;delete G.players[ui];}
+    return uq;}
+  if(ui){if(ALIAS[ui])return ALIAS[ui];if(G.players[ui])return ui;
+    const nm=clean(u.name||''),same=Object.values(G.players).filter(q=>q.name===nm&&String(q.id).startsWith('uq:'));if(nm&&nm!=='anon'&&same.length===1){ALIAS[ui]=same[0].id;return same[0].id;}
+    return ui;}
+  if(uq){const nm=clean(u.name||'');if(nm!=='anon')for(const k in G.players){const q=G.players[k];if(!String(k).startsWith('uq:')&&q.name===nm){G.players[uq]=q;q.id=uq;delete G.players[k];break;}}return uq;}
+  return u.id;}
 function handleItem(m){const type=typeOf(m);let d=m.data&&typeof m.data==='object'&&!Array.isArray(m.data)?m.data:m;
   if(d.data&&typeof d.data==='object'&&!d.user&&(d.data.user||d.data.comment!=null))d=d.data;
-  const u=userOf(d,m);if(!u||u.id==='anon')return;u.id=u.uq?'uq:'+u.uq.toLowerCase():u.id;evN++;
+  const u=userOf(d,m);if(!u||u.id==='anon')return;u.id=resolveId(u);evN++;
   if(/gift/i.test(type)){const gd=d.giftDetails||d.gift||{},ex=d.extendedGiftInfo||{};
     const dia=fanNum(d.diamondCount,gd.diamondCount,gd.diamond_count,ex.diamond_count)||1;
     const name=d.giftName||gd.giftName||gd.name||ex.name||'';const gid=String(d.giftId||gd.id||name);
