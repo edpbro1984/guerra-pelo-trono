@@ -46,11 +46,11 @@ button{font:inherit;cursor:pointer}
 #hb span{position:absolute;bottom:0;transform:translateX(-50%);filter:drop-shadow(0 0 6px var(--tc)) drop-shadow(0 2px 3px #000a);animation:hup 2.4s ease-out forwards;opacity:0}
 @keyframes hup{0%{opacity:0;transform:translate(-50%,0) scale(.3)}12%{opacity:1;transform:translate(-50%,-30px) scale(1.15)}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),-380px) scale(.9)}}
 /* guia de comandos (40 s / 5 s) */
-#guide{position:fixed;top:170px;right:6px;transform:translateX(30px) scale(.9);transform-origin:top right;opacity:0;transition:opacity .35s,transform .35s;z-index:4;pointer-events:none;
-  background:#120c08e8;border:2px solid var(--gold);border-radius:16px;padding:8px 12px;width:min(52vw,210px);font-size:11px}
+#guide{position:fixed;top:calc(env(safe-area-inset-top) + 340px);right:4px;transform:translateX(30px) scale(.9);transform-origin:top right;opacity:0;transition:opacity .35s,transform .35s;z-index:4;pointer-events:none;
+  background:#120c08c4;border:1.5px solid var(--gold);border-radius:12px;padding:5px 8px;width:min(44vw,172px);font-size:9.5px;line-height:1.15}
 #guide.on{opacity:1;transform:none}
-#guide h3{margin:0 0 6px;text-align:center;color:var(--gold);font-size:15px;letter-spacing:.06em}
-#guide table{width:100%;border-collapse:collapse}#guide td{padding:3px 2px;border-top:1px solid #ffffff1a}#guide td:first-child{font-weight:800;white-space:nowrap;color:#ffe9a8;padding-right:8px}
+#guide h3{margin:0 0 3px;text-align:center;color:var(--gold);font-size:11.5px;letter-spacing:.06em}
+#guide table{width:100%;border-collapse:collapse}#guide td{padding:2px 1px;border-top:1px solid #ffffff1a}#guide td:first-child{font-weight:800;white-space:nowrap;color:#ffe9a8;padding-right:5px}
 /* fim */
 #end{position:fixed;top:46%;left:50%;transform:translate(-50%,-50%);z-index:6;background:#120c08f0;border:3px solid var(--gold);border-radius:18px;padding:14px 16px;width:min(84vw,360px);text-align:center}
 #end h2{margin:0;font-size:22px;font-weight:900}#end p{margin:4px 0 8px;opacity:.85;font-size:13px}#end ol{list-style:none;margin:0;padding:0;text-align:left}
@@ -99,26 +99,33 @@ button{font:inherit;cursor:pointer}
 <div id="mid" class="sh"><span id="tmr">5:00</span><span id="pc">👥 0</span><span id="dom" hidden></span></div>
 <div id="bossb" hidden class="sh">👹 Colosso de Pedra<span><i></i></span></div>
 <div id="ann" class="sh"></div><div id="pops"></div><div id="gift"></div><div id="likes"></div><div id="hb"></div>
-<div id="guide"><h3>⚔️ COMO JOGAR</h3><table>
-  <tr><td>💬 entrar / eu</td><td>entra (ou a/b/c/d)</td></tr>
-  <tr><td>💬 atacar</td><td>avança na batalha</td></tr>
+<div id="guide"><div id="gR"><h3>⚔️ REGRAS &amp; COMANDOS</h3><table>
+  <tr><td>💬 entrar / eu</td><td>entra (a/b/c/d)</td></tr>
   <tr><td>💬 voltar</td><td>defende seu castelo</td></tr>
-  <tr><td>💬 sair</td><td>sai da guerra</td></tr>
-  <tr><td>❤️ curtir</td><td>15 = 2 soldados<br>250 = 🐎🐎</td></tr>
-  <tr><td>🌹 rosa</td><td>soldado Nv.2<br>5 = Nv.3 · 10 = 🐎🐎<br><small>50% renasce 1 vez</small></td></tr>
+  <tr><td>💬 atacar</td><td>avança na frente</td></tr>
+  <tr><td>💬 atacar A/B/C/D</td><td>mira no castelo</td></tr>
+  <tr><td>👑 coroa</td><td>maior nível manda</td></tr>
+  <tr><td>❤️ 15 curtidas</td><td>2 soldados</td></tr>
+  <tr><td>❤️ 250 curtidas</td><td>2 cavaleiros</td></tr>
+  <tr><td>❤️ 100 suas</td><td>herói +1 nível</td></tr></table></div>
+<div id="gP" hidden><h3>🎁 PRESENTES</h3><table>
+  <tr><td>🌹 1 rosa</td><td>soldado Nv.2</td></tr>
+  <tr><td>🌹 5 rosas</td><td>soldado Nv.3</td></tr>
+  <tr><td>🌹 10 rosas</td><td>2 cavaleiros</td></tr>
+  <tr><td>🌹 bônus</td><td>50% renasce 1×</td></tr>
+  <tr><td>🎁 1–14 moedas</td><td>reforço +1 nível</td></tr>
   <tr><td>🐎 15 moedas</td><td>cavaleiro</td></tr>
   <tr><td>🪨 25 moedas</td><td>catapulta</td></tr>
-  <tr><td>🐉 50 moedas</td><td>dragão</td></tr>
-  <tr><td>👑 coroa</td><td>maior nível manda</td></tr></table></div>
+  <tr><td>🐉 50 moedas</td><td>dragão</td></tr></table></div></div>
 <div id="end" hidden><h2 id="endT"></h2><p id="endW"></p><ol id="endL"></ol><div id="endM"></div><p>Nova rodada em instantes…</p></div>
 <div id="foot">
   <button data-cam="0" style="color:#ff4b42">A</button><button data-cam="1" style="color:#3aa0ff">B</button>
   <button data-cam="2" style="color:#ffd83a">C</button><button data-cam="3" style="color:#4fd25a">D</button>
   <button data-cam="-1" aria-label="Câmera automática">🎥</button><span id="camH" class="sh"></span>
-  <div id="bar"><button id="tstB" aria-label="Área de teste">🧪</button><button id="volB" aria-label="Som">🔊</button><button id="cfgB" aria-label="Configurações">⚙️</button><button id="fs" aria-label="Tela cheia">⛶</button></div>
+  <div id="bar"><button id="infB" aria-label="Guerra infinita">♾️</button><button id="tstB" aria-label="Área de teste">🧪</button><button id="volB" aria-label="Som">🔊</button><button id="cfgB" aria-label="Configurações">⚙️</button><button id="fs" aria-label="Tela cheia">⛶</button></div>
 </div>
 <div id="tbar" hidden><b>🧪 ÁREA DE TESTE</b>
-  <div class="row"><button id="tJ">💬 entrar</button><button id="tA">⚔️ atacar</button><button id="tS">👋 sair</button><button id="tL">❤️ curtir</button></div>
+  <div class="row"><button id="tJ">💬 entrar</button><button id="tA">⚔️ atacar</button><button id="tL">❤️ curtir</button></div>
   <div class="row"><button id="tG1">🎁 leve</button><button id="tG2">🛡️ médio</button><button id="tG3">🐉 grande</button></div>
   <div class="row"><button id="tB">👹 Boss</button><button id="tF">🚩 bandeira</button><button id="tT">🏰 trono</button><button id="tE">🕷️ emboscada</button><button id="tR">🔄 rodada</button></div>
 </div>
@@ -632,21 +639,20 @@ sync();
    Ajuste aqui comandos, presentes, tempos e força das tropas.
    ===================================================================== */
 const CONFIG={
-  partidaSeg:480,            // duração de cada rodada (8 min)
-  dominioSeg:75,             // segurar a bandeira do centro sem parar por isso = vitória por domínio
+  partidaSeg:480,            // duração de cada rodada (8 min). A rodada SÓ acaba no tempo (♾️ no menu = guerra infinita)
+  reconstroiSeg:30,          // castelo que cai é reconstruído com metade da vida depois disso (a guerra não acaba antes do tempo)
+  bossInfinitoCadaSeg:240,   // na guerra infinita, um novo Boss a cada 4 min
+  cardSeg:30,                // cards Regras ⇄ Presentes trocam a cada 30 s
   bossEm:[80,200],           // segundos da partida em que o Boss entra
-  guiaCadaSeg:40,            // guia de comandos aparece a cada 40 s…
   narrador:true,             // voz do narrador nos eventos (false = desliga)
-  guiaDuracaoSeg:5,          // …e fica visível exatamente 5 s
   maxTropasPorReino:30,
-  defesaSeg:180,            // "voltar"/"sair" do líder: o reino fica na base acumulando tropa até "atacar" (no máx. 3 min)
+  defesaSeg:180,            // "voltar" do líder: o reino fica na base acumulando tropa até "atacar" (no máx. 3 min)
   extraNaDefesa:30,         // na defesa o reino pode juntar mais tropa (curtidas, presentes, rosas continuam saindo)
   // comandos do chat (sem acento, minúsculo). Cada um tem espera própria por pessoa.
   comandos:{
     entrar:{palavras:['entrar','entra','entro','jogar','!entrar','eu','euu','me','join','joint','enter','play','yo','moi','ich','io','unirme','participar','quero','in'],esperaSeg:3},
     voltar:{palavras:['voltar','volta','volte','volto','voltem','!voltar','defender','defende','defesa','recuar','recua','back','defend'],esperaSeg:3},
     atacar:{palavras:['atacar','ataca','ataquem','ataque','atk','!atacar','avancar','avanca','attack'],esperaSeg:3},
-    sair:{palavras:['sair','sai','saio','!sair'],esperaSeg:4},
     trocar:{palavras:['trocar','mudar','!trocar'],esperaSeg:15}
   },
   // nomes aceitos para cada reino: "entrar a", "entrar vermelho", "trocar azul"...
@@ -662,7 +668,7 @@ const CONFIG={
              'perfume':'medio','doughnut':'medio','donut':'medio','hand hearts':'medio',
              'galaxy':'pesado','lion':'pesado','universe':'pesado','dragon flower':'pesado','rosa-dragão':'pesado'}
   },
-  curtidas:{tropaACada:15,tropasPorVez:2,cavalariaACada:250,evoluiACada:100,loteSeg:2.5},   // 15 curtidas de um reino = 2 soldados · 250 = 2 cavaleiros · 100 curtidas de um jogador = líder sobe 1 nível · curtidas processadas em lote
+  curtidas:{tropaACada:15,tropasPorVez:2,cavalariaACada:250,evoluiACada:100,loteSeg:5},   // 15 curtidas de um reino = 2 soldados · 250 = 2 cavaleiros · 100 curtidas de um jogador = líder sobe 1 nível · curtidas processadas em lote
   bots:{eventoSeg:[22,40]}     // sem jogadores: os bots "mandam presentes" nesse intervalo para mostrar tudo
 };
 
@@ -792,6 +798,7 @@ function spawn(type,team,opt){opt=opt||{};const S=STATS[type];
     mission:opt.mission==='defender'||opt.player?(opt.mission||'invadir'):(TEAMS[team]&&TEAMS[team].defUntil>G.t&&type!=='dragao'?'defender':TEAMS[team]&&TEAMS[team].atkUntil>G.t?'invadir':(opt.mission||(Math.random()<.55?'centro':'invadir'))),enemy:opt.enemy!=null?opt.enemy:pickEnemy(team),player:opt.player||null,born:G.t,
     rage:0,life:opt.life||0,hitT:0,lvl:opt.lvl||0};
   if(u.mission==='defender'&&team>=0&&!opt.player)u.defUntil=TEAMS[team].defUntil;
+  if(team>=0&&!opt.player&&u.mission==='invadir'&&type!=='dragao'){const T2=TEAMS[team];if(T2.atkEnemy>=0&&T2.atkUntil>G.t&&TEAMS[T2.atkEnemy].alive){u.enemy=T2.atkEnemy;u.direct=T2.atkUntil;}}
   if(opt.rose)u.rose=1;if(opt.nv>1){u.nv=opt.nv;const b=1+(opt.nv-1)*.35;u.max*=b;u.hp=u.max;u.atk*=b;u.sc*=1+(opt.nv-1)*.08;}
   if(u.fly){u.y=6;u.x=T.bx;u.z=T.bz;}
   if(type==='boss'){u.y=0;}
@@ -806,6 +813,7 @@ function goalOf(u){
   const T=TEAMS[u.team];
   if(u.mission==='defender'){if(u.defUntil&&G.t>u.defUntil){u.mission='invadir';u.defUntil=0;}
     else{const gx=T.bx+T.dx*5,gz=T.bz+T.dz*5,d=Math.hypot(gx-u.x,gz-u.z);return d<2?{x:u.x,z:u.z,hold:true}:{x:gx,z:gz};}}
+  if(u.direct>G.t&&u.enemy>=0&&TEAMS[u.enemy].alive){const E=TEAMS[u.enemy];return{x:E.bx+E.dx*3,z:E.bz+E.dz*3,throne:u.enemy};}   // mira direta: vai reto pro castelo escolhido
   if(G.boss&&G.boss.alive)return{x:G.boss.x,z:G.boss.z};   // Boss no centro: todo mundo vai nele primeiro
   if(u.mission==='centro'||u.enemy<0||!TEAMS[u.enemy].alive){
     if(u.enemy>=0&&!TEAMS[u.enemy].alive&&u.mission==='invadir')u.enemy=pickEnemy(u.team);
@@ -857,8 +865,9 @@ function tickUnit(u,dt){
   const mul=u.team>=0?teamMul(u.team).a:1,rg=u.rage>0?1.8:1;
   if(u.scan<=0){u.scan=.35+Math.random()*.15;
     u.target=nearestEnemy(u,u.type==='dragao'?16:u.type==='catapulta'?u.range:u.type==='boss'?9:u.monster?8:Math.max(5.5,u.range+1.5));
+    if(u.direct>G.t&&u.target&&u.target.team!==u.enemy&&Math.hypot(u.target.x-u.x,u.target.z-u.z)>u.range+.8)u.target=null;   // desvia de briga no caminho
     if(u.mission==='defender'&&u.target&&u.team>=0){const T=TEAMS[u.team];if(Math.hypot(u.target.x-T.bx,u.target.z-T.bz)>14)u.target=null;}
-    if(u.team>=0&&G.boss&&G.boss.alive&&u.mission!=='defender'&&(!u.target||u.target.team>=0))u.target=G.boss;}
+    if(u.team>=0&&G.boss&&G.boss.alive&&u.mission!=='defender'&&!(u.direct>G.t)&&(!u.target||u.target.team>=0))u.target=G.boss;}
   let tx,tz,stop=false;
   const tg=u.target&&u.target.alive?u.target:null;
   const goal=goalOf(u);
@@ -926,13 +935,14 @@ function tickParts(dt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.lif
   p.vy-=6*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;if(p.y<0){p.y=0;p.vy*=-.3;p.vx*=.6;p.vz*=.6;}}}
 
 /* ---------- estado da partida ---------- */
+let INF=false;   // ♾️ guerra infinita (botão do host): a partida não termina sozinha
 const G={t:0,phase:'jogo',endAt:0,flag:{owner:-1,prog:[0,0,0,0],hold:0,holdT:0},boss:null,bossDone:[],bossDmg:{},round:1,
-  lastBot:0,nextBot:20,guideAt:CONFIG.guiaCadaSeg,players:{},intensity:0};
+  lastBot:0,nextBot:20,players:{},intensity:0};
 function resetMatch(){
   for(const u of units)u.alive=false;units.length=0;projs.length=0;parts.length=0;
-  for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,like250:0,cls:0,defUntil:0,atkUntil:0,
+  for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,like250:0,cls:0,defUntil:0,atkUntil:0,atkEnemy:-1,
     warned50:false,warned25:false,lastAlert:0,lastHit:-99,fallT:0,bossPts:0});}
-  nextAmbush=rnd(44,64);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),guideAt:8,intensity:0});
+  nextAmbush=rnd(44,64);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),intensity:0,lastBossT:0});
   G.flag={owner:-1,prog:[0,0,0,0],hold:0,holdT:0};
   // fim da partida: ninguém é recolocado sozinho; cada um entra de novo na próxima
   for(const id in G.players){const p=G.players[id];if(p.hero)p.hero.alive=false;}
@@ -965,15 +975,16 @@ function tickGame(dt){
   const real=Object.keys(G.players).length;
   if(G.boss&&G.boss.alive)G.nextBot=Math.max(G.nextBot,G.t+8);   // Boss ativo: eventos secundários pausados
   if(G.t>=G.nextBot){G.nextBot=G.t+rnd(CONFIG.bots.eventoSeg[0],CONFIG.bots.eventoSeg[1])*(real>3?3:real>0?1.6:1);botEvent();}
-  // guia de comandos
-  if(G.t>=G.guideAt){G.guideAt=G.t+CONFIG.guiaCadaSeg;showGuide();}
+  // castelo caído é reconstruído (ninguém fica de fora até o fim do tempo)
+  for(const T of TEAMS)if(!T.alive&&T.fallT&&G.t-T.fallT>=CONFIG.reconstroiSeg){T.alive=true;T.hp=T.max*.5;T.fallT=0;T.warned50=T.warned25=false;T.defUntil=T.atkUntil=0;T.atkEnemy=-1;
+    for(let k=0;k<4;k++)spawn(k%2?'arqueiro':'guerreiro',T.i,{force:true,mission:'defender'});
+    announce('🏰 O castelo '+T.nome+' foi reconstruído!',T.css,2.4);sfx('horn');camEvent(T.bx,T.bz,3,'trono');}
+  if(INF&&G.t>=CONFIG.bossEm[CONFIG.bossEm.length-1]&&!(G.boss&&G.boss.alive)&&G.t-(G.lastBossT||0)>=CONFIG.bossInfinitoCadaSeg)spawnBoss();
   // fim de rodada
   const al=aliveTeams();
   let win=null,why='';
-  if(al.length<=1){win=al[0]||null;why='derrubou todos os tronos';}
-  else if(G.flag.owner>=0&&G.flag.hold>=CONFIG.dominioSeg){win=TEAMS[G.flag.owner];why='dominou o centro por '+CONFIG.dominioSeg+' s';}
-  else if(G.t>=CONFIG.partidaSeg){win=al.slice().sort((a,b)=>score(b)-score(a))[0];why='maior domínio quando o tempo acabou';}
-  if(win||al.length===0)endMatch(win,why);
+  // só termina quando os 8 min acabam (nada de vitória antecipada); na guerra infinita não termina sozinha
+  if(!INF&&G.t>=CONFIG.partidaSeg){win=(al.length?al:TEAMS).slice().sort((a,b)=>score(b)-score(a))[0];why='maior pontuação quando os 8 minutos acabaram';endMatch(win,why);}
   // intensidade da música
   let fight=0;for(const u of units)if(u.alive&&u.target&&u.target.alive)fight++;
   G.intensity=lerp(G.intensity,cl(fight/40+(G.boss?.5:0)+TEAMS.some(t=>t.alive&&G.t-t.lastHit<3)*.3,0,1),dt*.5);
@@ -998,7 +1009,7 @@ function tickFlag(dt){const F=G.flag,cnt=[0,0,0,0];let bossIn=false;
   else for(let i=0;i<4;i++)F.prog[i]=Math.max(0,F.prog[i]-dt*.5);
   if(F.owner>=0){const T=TEAMS[F.owner];if(!T.alive){F.owner=-1;F.hold=0;}else{T.flagT+=dt;
     if(present.length===0||present.includes(F.owner))F.hold+=dt;else F.hold=Math.max(0,F.hold-dt*3);}}}
-function spawnBoss(){if(G.boss&&G.boss.alive)return;if(units.some(u=>u.alive&&u.type==='boss'))return;const b=spawn('boss',-1,{x:0,z:0,force:true});if(!b)return;b.y=1;G.boss=b;G.bossDmg={};
+function spawnBoss(){if(G.boss&&G.boss.alive)return;if(units.some(u=>u.alive&&u.type==='boss'))return;const b=spawn('boss',-1,{x:0,z:0,force:true});if(!b)return;b.y=1;G.boss=b;G.bossDmg={};G.lastBossT=G.t;
   const lvl=Object.keys(G.players).length;b.hp=b.max=STATS.boss.hp*(1+Math.min(lvl,20)*.05);
   announce('👹 O COLOSSO DE PEDRA despertou no centro!','#ff8a3a',3);sfx('bossIn');camEvent(0,0,9,'boss');burst(0,3,0,40,0xff6a1a,2);}
 function bossDown(src){G.boss=null;let best=-1,bv=0;for(const k in G.bossDmg)if(G.bossDmg[k]>bv){bv=G.bossDmg[k];best=+k;}
@@ -1037,8 +1048,8 @@ function troopCount(t){let n=0;for(const x of units)if(x.alive&&x.team===t&&x.ty
 function onChat(u,txt){const w=norm(txt).replace(/!/g,' ').split(' ').filter(Boolean);if(!w.length)return;const C=CONFIG.comandos;
   const has=c=>C[c].palavras.map(x=>x.replace(/^!/,'')),inW=c=>has(c).includes(w[0])||(w.length<=6&&w.some(x=>has(c).includes(x)));
   // comando em qualquer palavra da mensagem ("voltar!!", "bora atacar"); comandos valem antes da entrada
-  let cmd=null;for(const c of ['sair','voltar','atacar','trocar'])if(has(c).includes(w[0])){cmd=c;break;}
-  if(!cmd&&!has('entrar').includes(w[0]))for(const c of ['voltar','atacar','sair'])if(inW(c)){cmd=c;break;}
+  let cmd=null;for(const c of ['voltar','atacar','trocar'])if(has(c).includes(w[0])){cmd=c;break;}
+  if(!cmd&&!has('entrar').includes(w[0]))for(const c of ['voltar','atacar'])if(inW(c)){cmd=c;break;}
   const first=cmd?has(cmd)[0]:w[0];const is=c=>cmd?c===cmd:has(c).includes(first);
   const p00=G.players[u.id];
   // quem já está num reino NUNCA troca de base sozinho: só com "trocar"
@@ -1047,25 +1058,25 @@ function onChat(u,txt){const w=norm(txt).replace(/!/g,' ').split(' ').filter(Boo
     if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;let t=-1;for(const x of w.slice(is('entrar')?1:0)){const k=teamFromWord(x);if(k>=0){t=k;break;}}
     const p0=G.players[u.id];if(p0&&p0.team!=null&&t<0)return;join(u,t);return;}
   if(is('voltar')){if(onCool(u.id,'voltar',C.voltar.esperaSeg))return;const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];
-    p.defUntil=G.t+25;if(p.hero&&p.hero.alive){p.hero.mission='defender';p.hero.defUntil=p.defUntil;p.hero.target=null;}
+    p.defUntil=G.t+25;if(p.hero&&p.hero.alive){p.hero.direct=0;p.hero.mission='defender';p.hero.defUntil=p.defUntil;p.hero.target=null;}
     // ordem do líder: TODAS as tropas do reino recuam e defendem o castelo (e as que nascerem nesse tempo também)
     if(isLeader(p)){p.defUntil=T.defUntil=G.t+CONFIG.defesaSeg;T.atkUntil=0;if(p.hero&&p.hero.alive)p.hero.defUntil=p.defUntil;   // só o líder coroado (maior nível) move a tropa toda
-    for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='defender';x.defUntil=p.defUntil;x.target=null;x.rage=0;}}
+    for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='defender';x.defUntil=p.defUntil;x.target=null;x.rage=0;x.direct=0;}}
     say(p,'🛡️ VOLTAR!');
     popup((isLeader(p)?'👑 '+p.name+' mandou o '+T.nome+' defender':'🛡️ '+p.name+' voltou para defender'),T.css,1.6);sfx('ok');return;}
   if(is('trocar')){if(onCool(u.id,'trocar',C.trocar.esperaSeg))return;join(u,w[1]?teamFromWord(w[1]):-1);return;}
-  if(is('sair')){if(onCool(u.id,'sair',C.sair.esperaSeg))return;const p=G.players[u.id];if(!p)return;if(p.hero)p.hero.alive=false;
-    // se o líder coroado sai: toda a tropa do reino volta para a frente do castelo
-    if(isLeader(p)){const T=TEAMS[p.team];if(T&&T.alive){T.defUntil=G.t+CONFIG.defesaSeg;T.atkUntil=0;
-      for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='defender';x.defUntil=T.defUntil;x.target=null;x.rage=0;}}}
-    delete G.players[u.id];popup('👋 '+p.name+' saiu da guerra','#ddd');updCount();return;}
   if(is('atacar')){if(onCool(u.id,'atacar',C.atacar.esperaSeg))return;const p=G.players[u.id]||join(u,-1,true);
-    p.defUntil=0;if(p.hero&&p.hero.alive){p.hero.rage=5;p.hero.mission='invadir';p.hero.defUntil=0;sparks(p.hero.x,p.hero.y+1.5,p.hero.z);}
+    // "atacar a/b/c/d": mira direta no castelo escolhido (só letra ou cor logo depois de "atacar")
+    const ai=w.findIndex(x=>has('atacar').includes(x));let alvo=-1;for(const x of w.slice(ai+1,ai+3)){const k=teamFromWord(x);if(k>=0){alvo=k;break;}}
+    if(alvo===p.team||(alvo>=0&&!TEAMS[alvo].alive))alvo=-1;
+    p.defUntil=0;if(p.hero&&p.hero.alive){p.hero.rage=5;p.hero.mission='invadir';p.hero.defUntil=0;if(alvo>=0){p.hero.enemy=alvo;p.hero.direct=G.t+40;p.hero.target=null;}else p.hero.direct=0;sparks(p.hero.x,p.hero.y+1.5,p.hero.z);}
     // ordem do líder: TODAS as tropas do reino avançam para a frente de batalha
-    if(isLeader(p)){const T=TEAMS[p.team];T.defUntil=0;T.atkUntil=G.t+20;
-     for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='invadir';x.defUntil=0;x.target=null;if(x.enemy<0||!TEAMS[x.enemy].alive)x.enemy=pickEnemy(p.team);}}
-    say(p,'⚔️ ATACAR!');
-    if(!onCool(u.id,'atkSpawn',8))spawn('guerreiro',p.team,{mission:'invadir'});TEAMS[p.team].likeMom+=6;popup((isLeader(p)?'👑 '+p.name+' mandou o '+TEAMS[p.team].nome+' atacar':'⚔️ '+p.name+' atacou!'),TEAMS[p.team].css,1.2);sfx('ok');return;}
+    if(isLeader(p)){const T=TEAMS[p.team];T.defUntil=0;T.atkUntil=G.t+(alvo>=0?40:20);T.atkEnemy=alvo;
+     for(const x of units)if(x.alive&&x.team===p.team&&!x.player&&x.type!=='dragao'){x.mission='invadir';x.defUntil=0;x.target=null;
+       if(alvo>=0){x.enemy=alvo;x.direct=G.t+40;}else{x.direct=0;if(x.enemy<0||!TEAMS[x.enemy].alive)x.enemy=pickEnemy(p.team);}}}
+    const AN=alvo>=0?' o castelo '+'ABCD'[alvo]+' ('+TEAMS[alvo].nome+')':'';
+    say(p,alvo>=0?'🎯 ATACAR '+'ABCD'[alvo]+'!':'⚔️ ATACAR!');
+    if(!onCool(u.id,'atkSpawn',8))spawn('guerreiro',p.team,{mission:'invadir'});TEAMS[p.team].likeMom+=6;popup((isLeader(p)?'👑 '+p.name+' mandou o '+TEAMS[p.team].nome+' atacar'+AN:'⚔️ '+p.name+(AN?' foi atacar'+AN:' atacou!')),TEAMS[p.team].css,1.2);sfx('ok');return;}
   if(w.length===1&&teamFromWord(w[0])>=0&&!(p00&&p00.team!=null)){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,teamFromWord(w[0]));}
 }
 function onLike(u,n){const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];if(!T)return;
@@ -1145,15 +1156,23 @@ function likeChip(p,n){const k=p.id;likeBuf[k]=(likeBuf[k]||0)+n;if(likeBuf[k+'_
     const box=$('likes'),d=document.createElement('div');d.className='lk';d.style.setProperty('--tc',TEAMS[p.team]?.css||'#fff');
     d.innerHTML='<span>❤️</span>';const s=document.createElement('b');s.textContent=p.name+' +'+v;d.appendChild(s);box.appendChild(d);
     while(box.children.length>4)box.firstChild.remove();setTimeout(()=>d.remove(),2600);},350);}
-function showGuide(){if(!$('intro').hidden)return;if(Math.random()<.5)narra(pick(['Comente entrar para escolher seu reino e lutar!','Curta a live para dar força ao seu reino!','Mande um presente e chegam reforços, até dragões!','Comente atacar e sua tropa invade o castelo inimigo!']));const g=$('guide');g.classList.add('on');clearTimeout(g._t);g._t=setTimeout(()=>g.classList.remove('on'),CONFIG.guiaDuracaoSeg*1000);}
+let guideT0=0,guideK=-1;
+// dois cards: Regras & Comandos ⇄ Presentes, trocando a cada 30 s (começa pelas regras)
+function guideCards(){const g=$('guide');const show=$('intro').hidden&&$('end').hidden&&!$('gift').classList.contains('on');
+  if(!show){g.classList.remove('on');if(!$('intro').hidden)guideT0=0;return;}
+  if(!guideT0)guideT0=performance.now();const k=Math.floor((performance.now()-guideT0)/(CONFIG.cardSeg*1000))%2;
+  if(k!==guideK){guideK=k;$('gR').hidden=k!==0;$('gP').hidden=k!==1;
+    if(Math.random()<.5)narra(k?pick(['Mande rosas e presentes e chegam reforços, até dragões!','Cinquenta moedas num presente trazem um dragão!']):pick(['Comente entrar para escolher seu reino!','Comente atacar e a letra do castelo para mirar direto!']));}
+  g.classList.add('on');}
 function showDanger(t){const c=$('tm'+t);if(!c)return;c.classList.remove('dng');void c.offsetWidth;c.classList.add('dng');}
 function updCount(){$('pc').textContent='👥 '+Object.keys(G.players).length;}
 function hud(){for(const T of TEAMS){const c=$('tm'+T.i);if(!c)continue;
     c.querySelector('i').style.width=(T.hp/T.max*100)+'%';c.classList.toggle('dead',!T.alive);c.classList.toggle('flag',G.flag.owner===T.i);
     c.querySelector('em').textContent=T.alive?(G.flag.owner===T.i?'🚩':'')+teamPlayers(T.i):'💀';}
   const left=Math.max(0,CONFIG.partidaSeg-G.t),F=G.flag;
-  $('tmr').textContent=G.phase==='jogo'?Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0'):'';
-  const dom=$('dom');if(F.owner>=0&&G.phase==='jogo'){dom.hidden=false;dom.style.color=TEAMS[F.owner].css;dom.textContent='🚩 '+Math.floor(F.hold)+'/'+CONFIG.dominioSeg+'s';}else dom.hidden=true;
+  $('tmr').textContent=G.phase!=='jogo'?'':INF?'♾️ Guerra infinita':Math.floor(left/60)+':'+String(Math.floor(left%60)).padStart(2,'0');
+  const dom=$('dom');if(F.owner>=0&&G.phase==='jogo'){dom.hidden=false;dom.style.color=TEAMS[F.owner].css;dom.textContent='🚩 '+Math.floor(F.hold)+'s';}else dom.hidden=true;
+  guideCards();
   const bb=$('bossb');if(G.boss&&G.boss.alive){bb.hidden=false;bb.querySelector('i').style.width=(G.boss.hp/G.boss.max*100)+'%';}else bb.hidden=true;}
 
 /* ---------- som (sintetizado, sem arquivos) ---------- */
@@ -1283,8 +1302,8 @@ function bindUI(){
   $('tA').onclick=()=>{const ids=Object.keys(G.players);const p=ids.length?G.players[pick(ids)]:null;onChat(p?{id:p.id,name:p.name}:fake(),'atacar');};
   $('tL').onclick=()=>queueLike(fake(),15);
   $('tG1').onclick=()=>onGift(fake(),1,1,'Rose');$('tG2').onclick=()=>onGift(fake(),30,1,'Perfume');$('tG3').onclick=()=>onGift(fake(),500,1,'Lion');
+  $('infB').onclick=()=>{INF=!INF;$('infB').classList.toggle('act',INF);announce(INF?'♾️ GUERRA INFINITA! O tempo foi removido':'⏱️ Contador de 8 minutos de volta',INF?'#ffd86a':'#fff',2.4);sfx('horn');};
   $('tstB').onclick=()=>{const t=$('tbar');t.hidden=!t.hidden;$('tstB').classList.toggle('act',!t.hidden);};
-  $('tS').onclick=()=>{const ids=Object.keys(G.players);if(ids.length){const p=G.players[ids[0]];onChat({id:p.id,name:p.name},'sair');}};
   $('tF').onclick=()=>{const L=aliveTeams();if(!L.length)return;const t=pick(L).i;for(let k=0;k<5;k++)spawn('guerreiro',t,{force:true,mission:'centro',x:rnd(-2,2),z:rnd(-2,2)});};
   $('tT').onclick=()=>{const L=aliveTeams();if(L.length<2)return;const v=pick(L),a=pick(L.filter(t=>t!==v));for(let k=0;k<4;k++)spawn('cavaleiro',a.i,{force:true,mission:'invadir',enemy:v.i,x:v.bx+v.dx*7+rnd(-1,1),z:v.bz+v.dz*7+rnd(-1,1)});damageThrone(v.i,v.max*.3,{team:a.i});};
   $('tE').onclick=()=>ambush();
