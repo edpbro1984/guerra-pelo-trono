@@ -104,6 +104,9 @@ button{font:inherit;cursor:pointer}
   <tr><td>💬 recuar</td><td>volta pro castelo</td></tr>
   <tr><td>💬 atacar</td><td>avança na frente</td></tr>
   <tr><td>💬 atacar A/B/C/D</td><td>mira no castelo</td></tr>
+  <tr><td>🤝 pacto A/B/C/D</td><td>líder pede aliança</td></tr>
+  <tr><td>💬 aceitar / negar</td><td>responde o pedido</td></tr>
+  <tr><td>🗡️ trair</td><td>quebra o pacto</td></tr>
   <tr><td>👑 coroa</td><td>maior nível manda em todos</td></tr>
   <tr><td>🪖 suas tropas</td><td>você pode recuá-las</td></tr></table></div>
 <div id="gP" hidden><h3>🎁 CURTIDAS &amp; PRESENTES</h3><table>
@@ -650,7 +653,9 @@ const CONFIG={
   narrador:true,             // voz do narrador nos eventos (false = desliga)
   maxTropasPorReino:30,
   guardasFixos:{qtd:4,nv:3,renasceSeg:30},   // 4 arqueiros Nv.3 fixos em cada base (não saem dela); morto renasce em 30 s
-  recuarSeg:60,              // "recuar": as tropas ficam na base só 1 min; depois voltam a atacar (tem que pedir recuar de novo)
+  recuarSeg:60,
+  pactoPedidoSeg:30,         // pedido de pacto fica no castelo até 30 s esperando aceitar/negar
+  traidorSeg:60,             // marca de traidor no castelo por 1 min              // "recuar": as tropas ficam na base só 1 min; depois voltam a atacar (tem que pedir recuar de novo)
   tronoCentral:false,        // trono dourado no centro (false = só a bandeira)
   defesaSeg:60,            // "voltar" do líder: o reino fica na base acumulando tropa até "atacar" (no máx. 3 min)
   extraNaDefesa:30,         // na defesa o reino pode juntar mais tropa (curtidas, presentes, rosas continuam saindo)
@@ -659,7 +664,11 @@ const CONFIG={
     entrar:{palavras:['entrar','entra','entro','jogar','!entrar','eu','euu','me','join','joint','enter','play','yo','moi','ich','io','unirme','participar','quero','in'],esperaSeg:3},
     voltar:{palavras:['recuar','recua','recuem','recuo','!recuar','voltar','volta','volte','volto','voltem','defender','defende','defesa','back','defend','retreat'],esperaSeg:3},   // comando "recuar" (voltar continua valendo)
     atacar:{palavras:['atacar','ataca','ataquem','ataque','atk','!atacar','avancar','avanca','attack'],esperaSeg:3},
-    trocar:{palavras:['trocar','mudar','!trocar'],esperaSeg:15}
+    trocar:{palavras:['trocar','mudar','!trocar'],esperaSeg:15},
+    pacto:{palavras:['pacto','alianca','aliança','aliar','alia','!pacto'],esperaSeg:5},
+    aceitar:{palavras:['aceitar','aceito','aceita','aceitamos','!aceitar'],esperaSeg:3},
+    negar:{palavras:['negar','nego','nega','recusar','recuso','recusa','!negar'],esperaSeg:3},
+    trair:{palavras:['trair','traicao','traição','traio','quebrar','!trair'],esperaSeg:5}
   },
   // nomes aceitos para cada reino: "entrar a", "entrar vermelho", "trocar azul"...
   reinos:{a:['a','vermelho','red','lava'],b:['b','azul','blue','agua'],c:['c','amarelo','yellow','deserto'],d:['d','verde','green','pantano']},
@@ -810,7 +819,36 @@ function spawn(type,team,opt){opt=opt||{};const S=STATS[type];
   if(u.fly){u.y=6;u.x=T.bx;u.z=T.bz;}
   if(type==='boss'){u.y=0;}
   units.push(u);return u;}
-function pickEnemy(team){const L=TEAMS.filter(t=>t.i!==team&&t.alive);if(!L.length)return -1;
+/* ---------- pactos ---------- */
+function amigo(a,b){return a===b||(a>=0&&b>=0&&G.pacto&&G.pacto[a]===b);}
+function desfazPacto(a){if(!G.pacto)return;const b=G.pacto[a];if(b>=0){G.pacto[a]=-1;G.pacto[b]=-1;}}
+function limpaPedidos(t){if(!G.pedido)return;for(let i=0;i<4;i++){const q=G.pedido[i];if(i===t||(q&&q.de===t))G.pedido[i]=null;}}
+function fazPacto(a,b){limpaPedidos(a);limpaPedidos(b);G.pacto[a]=b;G.pacto[b]=a;
+  for(const x of units)if(x.alive&&(x.team===a||x.team===b)){if(x.target&&amigo(x.team,x.target.team))x.target=null;if(amigo(x.team,x.enemy)){x.enemy=pickEnemy(x.team);x.direct=0;}}
+  for(const T of [TEAMS[a],TEAMS[b]])if(amigo(T.i,T.atkEnemy)){T.atkEnemy=-1;T.atkUntil=0;}
+  announce('🤝 PACTO! '+TEAMS[a].nome+' e '+TEAMS[b].nome+' agora são aliados',TEAMS[a].css,3);sfx('ok');}
+function tickPacto(){if(!G.pacto)return;
+  for(let i=0;i<4;i++){const q=G.pedido[i];if(q&&(G.t>q.ate||!TEAMS[i].alive||!TEAMS[q.de].alive)){G.pedido[i]=null;if(TEAMS[i].alive&&TEAMS[q.de].alive)popup('⌛ '+TEAMS[i].nome+' não respondeu o pacto do '+TEAMS[q.de].nome,TEAMS[q.de].css,1.6);}}
+  for(let i=0;i<4;i++){const b=G.pacto[i];if(b>=0&&(!TEAMS[i].alive||!TEAMS[b].alive))desfazPacto(i);}
+  const L=aliveTeams();if(L.length===2&&amigo(L[0].i,L[1].i)){desfazPacto(L[0].i);announce('⚔️ Só restam aliados! Pacto desfeito: '+L[0].nome+' x '+L[1].nome,'#ffd54a',3);sfx('alert');
+    for(const x of units)if(x.alive&&x.team>=0&&x.mission==='invadir'&&(x.enemy<0||!TEAMS[x.enemy].alive||x.enemy===x.team))x.enemy=pickEnemy(x.team);}}
+function cmdPacto(u,w,c){const C=CONFIG.comandos;if(onCool(u.id,c,C[c].esperaSeg))return true;const p=G.players[u.id];
+  if(!p||p.team==null||!TEAMS[p.team]||!TEAMS[p.team].alive)return true;const a=p.team,A=TEAMS[a];
+  if(!isLeader(p)){popup('👑 Só o líder do '+A.nome+' faz pacto',A.css,1.4);return true;}
+  if(c==='pacto'){let b=-1;for(const x of w.slice(1,3)){const k=teamFromWord(x);if(k>=0){b=k;break;}}
+    if(b<0||b===a||!TEAMS[b].alive)return true;const B=TEAMS[b];
+    if(G.pacto[a]===b)return true;
+    const q=G.pedido[a];if(q&&q.de===b){fazPacto(a,b);return true;}   // o outro já tinha pedido: "pacto X" também aceita
+    if(G.pacto[a]>=0){popup('🤝 '+A.nome+' já tem pacto com o '+TEAMS[G.pacto[a]].nome,A.css,1.6);return true;}
+    if(G.pacto[b]>=0){popup('🤝 '+B.nome+' já tem pacto com o '+TEAMS[G.pacto[b]].nome,B.css,1.6);return true;}
+    G.pedido[b]={de:a,ate:G.t+CONFIG.pactoPedidoSeg};say(p,'🤝 PACTO '+'ABCD'[b]+'?');
+    popup('🤝 '+A.nome+' pediu pacto ao '+B.nome+'. Líder do '+'ABCD'[b]+': aceitar ou negar',A.css,2.4);sfx('ok');camEvent(B.bx,B.bz,3,'pacto');return true;}
+  if(c==='aceitar'){const q=G.pedido[a];if(!q)return true;if(G.pacto[a]>=0||G.pacto[q.de]>=0){G.pedido[a]=null;return true;}say(p,'🤝 ACEITO!');fazPacto(q.de,a);return true;}
+  if(c==='negar'){const q=G.pedido[a];if(!q)return true;G.pedido[a]=null;say(p,'✋ NÃO!');popup('✋ '+A.nome+' negou o pacto do '+TEAMS[q.de].nome,A.css,1.8);sfx('alert');return true;}
+  if(c==='trair'){const b=G.pacto[a];if(b<0)return true;desfazPacto(a);A.traidorAte=G.t+CONFIG.traidorSeg;say(p,'🗡️ TRAIÇÃO!');
+    announce('🗡️ TRAIÇÃO! '+A.nome+' quebrou o pacto com o '+TEAMS[b].nome,A.css,3);sfx('alert');camEvent(A.bx,A.bz,4,'traicao');return true;}
+  return true;}
+function pickEnemy(team){const L=TEAMS.filter(t=>t.i!==team&&t.alive&&!amigo(team,t.i));if(!L.length)return -1;
   // prefere quem está mais fraco ou quem segura a bandeira
   if(G.flag.owner>=0&&G.flag.owner!==team&&Math.random()<.5)return G.flag.owner;
   return pick(L).i;}
@@ -821,6 +859,7 @@ function goalOf(u){
   if(u.fixo){const T0=TEAMS[u.team],gx=T0.bx+T0.dx*u.fixo.r+T0.dz*u.fixo.s,gz=T0.bz+T0.dz*u.fixo.r-T0.dx*u.fixo.s,d=Math.hypot(gx-u.x,gz-u.z);return d<1?{x:u.x,z:u.z,hold:true}:{x:gx,z:gz};}   // arqueiro fixo: nunca sai da base
   if(u.mission==='defender'){if(u.defUntil&&G.t>u.defUntil){u.mission='invadir';u.defUntil=0;}
     else{const gx=T.bx+T.dx*5,gz=T.bz+T.dz*5,d=Math.hypot(gx-u.x,gz-u.z);return d<2?{x:u.x,z:u.z,hold:true}:{x:gx,z:gz};}}
+  if(u.enemy>=0&&u.team>=0&&amigo(u.team,u.enemy)){u.enemy=pickEnemy(u.team);u.direct=0;}   // virou aliado: escolhe outro alvo
   if(u.direct>G.t&&u.enemy>=0&&TEAMS[u.enemy].alive){const E=TEAMS[u.enemy];return{x:E.bx+E.dx*3,z:E.bz+E.dz*3,throne:u.enemy};}   // mira direta: vai reto pro castelo escolhido
   if(G.boss&&G.boss.alive)return{x:G.boss.x,z:G.boss.z};   // Boss no centro: todo mundo vai nele primeiro
   if(u.mission==='centro'||u.enemy<0||!TEAMS[u.enemy].alive){
@@ -834,7 +873,7 @@ function goalOf(u){
   if(!onEnemyLane&&dC>2.5)return{x:0,z:0};
   return{x:E.bx+E.dx*3,z:E.bz+E.dz*3,throne:u.enemy};}
 function nearestEnemy(u,maxD){let best=null,bd=maxD*maxD;
-  for(const v of units){if(!v.alive||v.team===u.team)continue;
+  for(const v of units){if(!v.alive||amigo(v.team,u.team))continue;
     if(v.fly&&!(u.type==='arqueiro'||u.type==='dragao'||u.type==='heroi'||u.type==='boss'||u.type==='catapulta'))continue;
     if(u.type==='catapulta'&&v.fly)continue;
     const dx=v.x-u.x,dz=v.z-u.z,d=dx*dx+dz*dz;
@@ -854,7 +893,7 @@ function hit(v,dmg,src){if(!v.alive)return;v.hp-=dmg;v.hitT=.15;
     if(v.type==='dragao')announce('🐉 Dragão do '+TEAMS[v.team].nome+' caiu!',TEAMS[v.team].css,2);
     if(v.player){v.player.hero=null;v.player.respawn=G.t+6;}
     sfx(v.type==='boss'||v.type==='dragao'?'boom':'die');}}
-function damageThrone(t,dmg,src){const T=TEAMS[t];if(!T.alive)return;T.hp-=dmg;T.lastHit=G.t;
+function damageThrone(t,dmg,src){const T=TEAMS[t];if(!T.alive)return;if(src&&src.team>=0&&src.team!==t&&amigo(src.team,t))return;   // aliado não fere o casteloT.hp-=dmg;T.lastHit=G.t;
   if(src&&src.team>=0)TEAMS[src.team].thrDmg+=dmg;if(src&&src.player)src.player.dmg+=dmg;
   if(T.hp<T.max*.5&&!T.warned50){T.warned50=true;announce('⚠️ Trono '+T.nome+' em perigo!',T.css,2.2);sfx('alert');camEvent(T.bx,T.bz,3,'trono');}
   else if(T.hp<T.max*.25&&!T.warned25){T.warned25=true;announce('🔥 Trono '+T.nome+' quase caindo!',T.css,2.2);sfx('alert');camEvent(T.bx,T.bz,4,'trono25');}
@@ -925,7 +964,7 @@ function tickProj(dt){for(let i=projs.length-1;i>=0;i--){const p=projs[i];p.t+=d
     if(p.throne!=null){damageThrone(p.throne,p.dmg,p.src);burst(p.tx,p.ty,p.tz,10,0xc9b28a,1);if(p.kind==='pedra')sfx('impact');continue;}
     if(p.area>0){areaDmg(p.tx,p.tz,p.area,p.dmg,p.src);burst(p.tx,p.ty+.3,p.tz,14,0xb9a27a,1.2);sfx('impact');}
     else if(p.target&&p.target.alive)hit(p.target,p.dmg,p.src);}}}
-function areaDmg(x,z,r,dmg,src,airToo,maxN){let n=0;for(const v of units){if(!v.alive||v.team===src.team)continue;if(v.fly&&!airToo)continue;
+function areaDmg(x,z,r,dmg,src,airToo,maxN){let n=0;for(const v of units){if(!v.alive||amigo(v.team,src.team))continue;if(v.fly&&!airToo)continue;
   const d=Math.hypot(v.x-x,v.z-z);if(d<r){hit(v,dmg*(1-d/r*.5),src);if(maxN&&++n>=maxN)break;}}}
 function breath(u,x,y,z,dmg,throne){sfx('fire');
   for(let k=0;k<16;k++){const t=k/16;const px=lerp(u.x,x,t),pz=lerp(u.z,z,t),py=lerp(u.y,y,t);
@@ -944,14 +983,14 @@ function tickParts(dt){for(let i=parts.length-1;i>=0;i--){const p=parts[i];p.lif
 
 /* ---------- estado da partida ---------- */
 let INF=false;   // ♾️ guerra infinita (botão do host): a partida não termina sozinha
-const G={t:0,phase:'jogo',endAt:0,flag:{owner:-1,prog:[0,0,0,0],hold:0,holdT:0},boss:null,bossDone:[],bossDmg:{},round:1,
+const G={pacto:[-1,-1,-1,-1],pedido:[null,null,null,null],t:0,phase:'jogo',endAt:0,flag:{owner:-1,prog:[0,0,0,0],hold:0,holdT:0},boss:null,bossDone:[],bossDmg:{},round:1,
   lastBot:0,nextBot:20,players:{},intensity:0};
 function resetMatch(){
   for(const u of units)u.alive=false;units.length=0;projs.length=0;parts.length=0;
   for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,guardaIni:0,guardaT:0,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,like250:0,cls:0,defUntil:0,atkUntil:0,atkEnemy:-1,
     warned50:false,warned25:false,lastAlert:0,lastHit:-99,fallT:0,bossPts:0});}
   nextAmbush=rnd(44,64);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),intensity:0,lastBossT:0});
-  G.flag={owner:-1,prog:[0,0,0,0],hold:0,holdT:0};
+  G.flag={owner:-1,prog:[0,0,0,0],hold:0,holdT:0};G.pacto=[-1,-1,-1,-1];G.pedido=[null,null,null,null];for(const T of TEAMS)T.traidorAte=0;
   // fim da partida: ninguém é recolocado sozinho; cada um entra de novo na próxima
   for(const id in G.players){const p=G.players[id];if(p.hero)p.hero.alive=false;}
   for(const id in G.players)delete G.players[id];updCount();
@@ -1067,6 +1106,7 @@ function onChat(u,txt){const w=norm(txt).replace(/!/g,' ').split(' ').filter(Boo
   if(!cmd&&!has('entrar').includes(w[0]))for(const c of ['voltar','atacar'])if(inW(c)){cmd=c;break;}
   const first=cmd?has(cmd)[0]:w[0];const is=c=>cmd?c===cmd:has(c).includes(first);
   const p00=G.players[u.id];
+  for(const c of ['pacto','aceitar','negar','trair'])if(has(c).includes(w[0])){cmdPacto(u,w,c);return;}
   // quem já está num reino NUNCA troca de base sozinho: só com "trocar"
   const letra=w.slice(0,3).some(x=>teamFromWord(x)>=0);
   if(!cmd&&p00&&p00.team!=null&&TEAMS[p00.team]&&TEAMS[p00.team].alive&&!(letra&&(has('entrar').includes(w[0])||w.length===1)))return;   // só "entrar X" troca de reino
@@ -1087,6 +1127,7 @@ function onChat(u,txt){const w=norm(txt).replace(/!/g,' ').split(' ').filter(Boo
     // "atacar a/b/c/d": mira direta no castelo escolhido (só letra ou cor logo depois de "atacar")
     const ai=w.findIndex(x=>has('atacar').includes(x));let alvo=-1;for(const x of w.slice(ai+1,ai+3)){const k=teamFromWord(x);if(k>=0){alvo=k;break;}}
     if(alvo===p.team||(alvo>=0&&!TEAMS[alvo].alive))alvo=-1;
+    if(alvo>=0&&amigo(p.team,alvo)){popup('🤝 '+TEAMS[alvo].nome+' é aliado. Pra atacar: trair',TEAMS[p.team].css,1.6);alvo=-1;}
     p.defUntil=0;if(p.hero&&p.hero.alive){p.hero.rage=5;p.hero.mission='invadir';p.hero.defUntil=0;if(alvo>=0){p.hero.enemy=alvo;p.hero.direct=G.t+40;p.hero.target=null;}else p.hero.direct=0;sparks(p.hero.x,p.hero.y+1.5,p.hero.z);}
     // ordem do líder: TODAS as tropas do reino avançam para a frente de batalha
     p.recuoAte=0;
@@ -1771,7 +1812,8 @@ function drawCastleAt(g,T,k){const s=SPR[(T.alive?'castelo':'ruina')+T.i],[x,y]=
   if(T.alive&&G.t-T.lastHit<1.2){g.fillStyle='rgba(255,40,30,'+(.22+.12*Math.sin(G.t*14))+')';g.beginPath();g.ellipse(x,y,95*sc,50*sc,0,0,Math.PI*2);g.fill();}
   g.drawImage(s.c,x-s.ax*sc,y-s.ay*sc,s.c.width*sc,s.c.height*sc);
   if(T.alive){const bw=120*sc,by=y-s.ay*sc-6;g.fillStyle=OL;g.fillRect(x-bw/2-2,by-2,bw+4,9);g.fillStyle='#3a2a20';g.fillRect(x-bw/2,by,bw,5);
-    g.fillStyle=T.css;g.fillRect(x-bw/2,by,bw*T.hp/T.max,5);}}
+    g.fillStyle=T.css;g.fillRect(x-bw/2,by,bw*T.hp/T.max,5);
+    T._tg={x,y,by,sc,on:G.t};}}
 function drawFlag(g,k){const F=G.flag,[x,y]=toS(0,0),sc=k*1.6,col=F.owner>=0?TEAMS[F.owner].css:'#f4f1e8';
   P(g,'#7a7f88',()=>g.ellipse(x,y,18*sc,8*sc,0,0,Math.PI*2),3);
   P(g,'#5a3a1a',()=>rr(g,x-3*sc,y-92*sc,6*sc,92*sc,2),3);
@@ -1818,8 +1860,16 @@ function resize(){const a=document.activeElement,typing=a&&(a.tagName==='INPUT'|
 cv.width=W*DPR|0;cv.height=H*DPR|0;
   fullZ=Math.min(W,H*.62)/(64*PX);}
 function frame(now){requestAnimationFrame(frame);const real=lastW?Math.min(.5,(now-lastW)/1000):.016;lastW=now;FDT=real;
-  let dt=real;while(dt>0){const s=Math.min(.05,dt);tickGame(s);tickParts(s);tickHearts(s);dt-=s;}
-  tickCam(real);drawAll();drawMira();}
+  let dt=real;while(dt>0){const s=Math.min(.05,dt);tickGame(s);tickPacto();tickParts(s);tickHearts(s);dt-=s;}
+  tickCam(real);drawAll();drawPacto();drawMira();}
+// pedidos/pactos/traidor por cima de tudo
+function drawPacto(){const g=ctx;for(const T of TEAMS){const o=T._tg;if(!T.alive||!o||o.on!==G.t)continue;const {x,y,by,sc}=o;g.save();
+    const tag=(t,cor,yy)=>{g.font='bold '+Math.max(11,13*sc|0)+'px system-ui,sans-serif';const tw=g.measureText(t).width+14,th=Math.max(18,20*sc);const x=Math.min(W-tw/2-4,Math.max(tw/2+4,o.x));g.fillStyle='rgba(20,14,10,.85)';g.strokeStyle=cor;g.lineWidth=2;g.beginPath();g.roundRect(x-tw/2,yy-th,tw,th,8);g.fill();g.stroke();g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';g.fillText(t,x,yy-th/2+1);};
+    const st=Math.max(22,24*sc),emb=by-6-st*2<175;let ty=emb?y+26*sc+st:by-6,dy=emb?st:-st;const q=G.pedido&&G.pedido[T.i];
+    if(q){const s2=Math.max(0,Math.ceil(q.ate-G.t));const pul=.75+.25*Math.sin(G.t*6);g.globalAlpha=pul;tag('🤝 '+'ABCD'[q.de]+' quer pacto · '+s2+'s',TEAMS[q.de].css,ty);g.globalAlpha=1;ty+=dy;}
+    if(G.pacto&&G.pacto[T.i]>=0){const b=G.pacto[T.i];tag('🤝 aliado do '+'ABCD'[b],TEAMS[b].css,ty);ty+=dy;}
+    if(T.traidorAte>G.t)tag('🗡️ TRAIDOR',T.css,ty);
+  g.restore();}}
 // mira enquanto arrasta: mostra onde a câmera vai parar
 function drawMira(){if(!CAM.drag)return;const g=ctx,[x,y]=toS(CAM.fxT,CAM.fzT),r=Math.max(18,W*.11);g.save();g.lineWidth=3;g.strokeStyle='#ffd54a';g.setLineDash([8,6]);g.strokeRect(x-r*1.3,y-r,r*2.6,r*2);g.setLineDash([]);g.beginPath();g.arc(x,y,5,0,7);g.fillStyle='#ffd54a';g.fill();g.restore();}
 setInterval(()=>{if(document.hidden)tickGame(.25);},250);
