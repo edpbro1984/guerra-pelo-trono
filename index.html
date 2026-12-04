@@ -1730,12 +1730,13 @@ let VZ=1,OX=0,OY=0;
 // arrastar o dedo no mapa move a câmera (como Google Maps)
 CONFIG.camLivreSeg=CONFIG.camLivreSeg||8;
 (function(){const cv=document.getElementById('cv');if(!cv)return;cv.style.touchAction='none';
-  cv.addEventListener('pointerdown',e=>{const lv=CAM.livreAte>performance.now(),sx=lv?CAM.fxT:CAM.cx,sz=lv?CAM.fzT:CAM.cz;CAM.drag={id:e.pointerId,x:e.clientX,y:e.clientY,fx:sx,fz:sz};CAM.fxT=sx;CAM.fzT=sz;CAM.manual=-1;CAM.ev=null;
+  cv.addEventListener('pointerdown',e=>{const lv=CAM.livreAte>performance.now(),sx=lv?CAM.fxT:CAM.cx,sz=lv?CAM.fzT:CAM.cz;CAM.drag={id:e.pointerId,x:e.clientX,y:e.clientY,fx:sx,fz:sz,lt:performance.now()};CAM.fxT=sx;CAM.fzT=sz;CAM.manual=-1;CAM.ev=null;
     document.querySelectorAll('[data-cam]').forEach(x=>x.classList.remove('act'));try{cv.setPointerCapture(e.pointerId);}catch(_){}});
-  cv.addEventListener('pointermove',e=>{const d=CAM.drag;if(!d||d.id!==e.pointerId)return;const k=PX*zoomOf(CAM.h),lim=H0+1;
+  cv.addEventListener('pointermove',e=>{const d=CAM.drag;if(!d||d.id!==e.pointerId)return;d.lt=performance.now();const k=PX*zoomOf(CAM.h),lim=H0+1;
     CAM.fxT=cl(d.fx+(e.clientX-d.x)/k,-lim,lim);CAM.fzT=cl(d.fz+(e.clientY-d.y)/k,-lim,lim);});
-  const up=e=>{const d=CAM.drag;if(!d||d.id!==e.pointerId)return;CAM.drag=null;CAM.livreAte=performance.now()+CONFIG.camLivreSeg*1000;CAM.shot=null;};
-  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);})();
+  const up=e=>{const d=CAM.drag;if(!d||(e&&e.pointerId!=null&&d.id!==e.pointerId&&e.type!=='blur'))return;CAM.drag=null;CAM.livreAte=performance.now()+CONFIG.camLivreSeg*1000;CAM.shot=null;};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);cv.addEventListener('lostpointercapture',up);addEventListener('pointerup',up);addEventListener('pointercancel',up);addEventListener('blur',up);document.addEventListener('visibilitychange',()=>{if(document.hidden)up({type:'blur'});});
+  setInterval(()=>{const d=CAM.drag;if(d&&performance.now()-d.lt>2500)up({type:'blur'});},500);})(); // nunca fica presa no modo arrastar
 function toS(x,z,y){return[OX+x*PX*VZ,OY+(z-(y||0)*.75)*PX*VZ];}
 
 /* ---------- corações no mapa ---------- */
