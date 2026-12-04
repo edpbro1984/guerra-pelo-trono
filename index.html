@@ -1375,22 +1375,25 @@ function schedMusic(){if(!AC||muted)return;const bt=60/(84+G.intensity*36)/2;
     musT+=bt;step++;}}
 
 /* ---------- Euler Stream (eventos da live) ---------- */
-let ws=null,wsTry=0,wsTimer=0,wsCfg=null,evN=0;const streak={};
+let ws=null,wsTry=0,wsTimer=0,wsCfg=null,evN=0,wsLast=0;const streak={};
 function setStatus(t){$('st').textContent=t;$('stTop').textContent=t.length>34?t.slice(0,34)+'…':t;}
 function connect(u,k,auto){clearTimeout(wsTimer);wsCfg={u,k};setStatus((auto?'Reconectando':'Conectando')+' @'+u+'…');
   try{if(ws){ws.onclose=null;ws.close();}}catch(_){}
   let s;try{s=new WebSocket('wss://ws.eulerstream.com?uniqueId='+encodeURIComponent(u)+'&apiKey='+encodeURIComponent(k)+'&features.rawMessages=false');}catch(e){return retry('Falha ao abrir');}
-  ws=s;s.onopen=()=>{if(ws!==s)return;wsTry=0;setStatus('🟢 Ao vivo: @'+u);popup('🟢 Conectado à live @'+u,'#4fd25a');};
-  s.onmessage=async e=>{let d=e.data;try{if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);}catch(_){}
+  ws=s;s.onopen=()=>{if(ws!==s)return;wsTry=0;wsLast=Date.now();setStatus('🟢 Ao vivo: @'+u);popup('🟢 Conectado à live @'+u,'#4fd25a');};
+  s.onmessage=async e=>{wsLast=Date.now();let d=e.data;try{if(d instanceof Blob)d=await d.text();else if(d instanceof ArrayBuffer)d=new TextDecoder().decode(d);}catch(_){}
     const all=[];for(const f of parseFrame(d))for(const m of msgsOf(f))all.push(m);
     // chat e presentes primeiro (entrada na hora), curtidas vão para o contador
     for(const pass of [0,1])for(const m of all){if(isLikeItem(m)!==(pass===1))continue;try{handleItem(m);}catch(err){console.error('[trono] evento',err);}}};
   s.onclose=e=>{if(ws!==s)return;const r=(e.code+' '+(e.reason||'')).toLowerCase();
     if(/api key|unauthori|4401|401|invalid/.test(r)){setStatus('🔴 Chave inválida ('+e.code+'). Confira a chave do Euler.');return;}
     retry('🟠 '+(/offline|not live|4404/.test(r)?'Live fechada':'Caiu ('+e.code+')'));};
-  function retry(msg){const d=Math.min(60000,2000*Math.pow(2,Math.min(wsTry++,5)));setStatus(msg+' · tentando em '+Math.round(d/1000)+'s');
+  function retry(msg){const d=Math.min(15000,1500*Math.pow(2,Math.min(wsTry++,4)));setStatus(msg+' · tentando em '+Math.round(d/1000)+'s');
     wsTimer=setTimeout(()=>wsCfg&&connect(wsCfg.u,wsCfg.k,true),d);}}
 addEventListener('online',()=>{if(wsCfg&&(!ws||ws.readyState>1)){wsTry=0;connect(wsCfg.u,wsCfg.k,true);}});
+// vigia: se a conexão travar calada (sem nenhum evento por 90 s) ou fechar com o app em segundo plano, reconecta sozinho
+setInterval(()=>{if(!wsCfg||!ws)return;if(ws.readyState>1||(ws.readyState===1&&wsLast&&Date.now()-wsLast>90000)){wsTry=0;connect(wsCfg.u,wsCfg.k,true);}},15000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wsCfg&&(!ws||ws.readyState>1)){wsTry=0;connect(wsCfg.u,wsCfg.k,true);}});
 /* curtidas nunca seguram o chat: somam num contador e são aplicadas em lote */
 const likeQ=new Map();
 function queueLike(u,n){const e=likeQ.get(u.id);if(e){e.n+=n;e.u=u;}else likeQ.set(u.id,{u,n});}
