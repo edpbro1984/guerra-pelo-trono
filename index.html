@@ -128,7 +128,7 @@ button{font:inherit;cursor:pointer}
   <button data-cam="0" style="color:#ff4b42">A</button><button data-cam="1" style="color:#3aa0ff">B</button>
   <button data-cam="2" style="color:#ffd83a">C</button><button data-cam="3" style="color:#4fd25a">D</button>
   <button data-cam="-1" aria-label="Câmera automática">🎥</button><span id="camH" class="sh"></span>
-  <div id="bar"><button id="infB" aria-label="Guerra infinita">♾️</button><button id="tstB" aria-label="Área de teste">🧪</button><button id="volB" aria-label="Som">🔊</button><button id="cfgB" aria-label="Configurações">⚙️</button><button id="fs" aria-label="Tela cheia">⛶</button></div>
+  <div id="bar"><button id="infB" aria-label="Guerra infinita">♾️</button><button id="tstB" aria-label="Área de teste">🧪</button><button id="volB" aria-label="Som">🔊</button><button id="cfgB" aria-label="Configurações">⚙️</button><button id="fs" aria-label="Tela cheia">⛶</button><button id="rfB" aria-label="Atualizar página" onclick="(async()=>{try{if(window.caches){for(const k of await caches.keys())await caches.delete(k);}if(navigator.serviceWorker){for(const r of await navigator.serviceWorker.getRegistrations())await r.update();}}catch(e){}location.replace(location.pathname+'?v='+Date.now());})()">🔄</button></div>
 </div>
 <div id="tbar" hidden><b>🧪 ÁREA DE TESTE</b>
   <div class="row"><button id="tJ">💬 entrar</button><button id="tA">⚔️ atacar</button><button id="tL">❤️ curtir</button></div>
