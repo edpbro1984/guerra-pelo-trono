@@ -1697,6 +1697,26 @@ function drawSoldier(g,T,kind){ // 64x84, pés em (32,78)
     const sc=kind==='heroi'?GOLD:td;P(g,sc,()=>{g.moveTo(6,36);g.lineTo(26,36);g.lineTo(26,52);g.quadraticCurveTo(16,64,6,52);g.closePath();});
     P(g,tc,()=>{g.moveTo(11,40);g.lineTo(21,40);g.lineTo(21,51);g.quadraticCurveTo(16,57,11,51);g.closePath();},2);}
 }
+function drawHeroRider(g,T){ // 110x130, cascos em (48,114); mastro da bandeira em x=26 (pano tremula no drawUnit)
+  g.translate(0,30);const tc=T.css,td=shade(tc,-.45),hc='#f1e7d6',hd='#c9b79c';   // cavalo branco do herói
+  for(const x of[26,36,60,70])P(g,hd,()=>rr(g,x,58,8,24,3));
+  for(const x of[26,36,60,70])P(g,'#3a2a1a',()=>rr(g,x-1,78,10,6,2),2);
+  P(g,hc,()=>g.ellipse(48,54,30,15,0,0,Math.PI*2));shine(g,40,48,5,4);
+  P(g,tc,()=>{g.moveTo(26,46);g.lineTo(70,46);g.lineTo(66,68);g.lineTo(30,68);g.closePath();},3);   // manta do reino
+  P(g,GOLD,()=>rr(g,30,64,36,4,2),2);
+  P(g,hc,()=>{g.moveTo(72,48);g.lineTo(84,26);g.lineTo(94,32);g.lineTo(84,56);g.closePath();});
+  P(g,hd,()=>{g.moveTo(76,30);g.lineTo(80,18);g.lineTo(86,28);g.closePath();},3);
+  P(g,GOLD,()=>{g.moveTo(74,40);g.lineTo(86,30);},2);
+  P(g,'#d8c7a8',()=>{g.moveTo(18,48);g.quadraticCurveTo(6,56,10,72);g.lineTo(16,56);g.closePath();},3);
+  P(g,WOOD,()=>rr(g,24,-28,5,86,2),3);P(g,GOLD,()=>circ(g,26.5,-30,4),2);   // mastro (atrás do cavaleiro)
+  P(g,tc,()=>rr(g,36,20,24,26,8));shine(g,42,28,4,6);P(g,GOLD,()=>rr(g,36,38,24,4,2),2);
+  P(g,SKINc,()=>circ(g,48,13,10));g.fillStyle=OL;g.beginPath();circ(g,52,13,1.6);g.fill();
+  P(g,GOLD,()=>{g.moveTo(38,6);g.lineTo(40,-4);g.lineTo(44,2);g.lineTo(48,-7);g.lineTo(52,2);g.lineTo(56,-4);g.lineTo(58,6);g.closePath();});   // coroa
+  g.fillStyle='#e53935';g.beginPath();circ(g,48,0,2);g.fill();
+  P(g,STEEL,()=>{g.moveTo(58,30);g.lineTo(86,12);g.lineTo(88,15);g.lineTo(61,35);g.closePath();},3);P(g,GOLD,()=>rr(g,55,30,8,5,2),2);   // espada
+  P(g,GOLD,()=>{g.moveTo(30,26);g.lineTo(42,26);g.lineTo(42,40);g.quadraticCurveTo(36,48,30,40);g.closePath();},3);   // escudo dourado
+  P(g,tc,()=>{g.moveTo(33,29);g.lineTo(39,29);g.lineTo(39,38);g.quadraticCurveTo(36,42,33,38);g.closePath();},2);
+}
 function drawKnight(g,T){ // 96x90, pés em (48,84)
   const tc=T.css,td=shade(tc,-.45),hc='#7a4e2c',hd='#5b3a22';
   for(const x of[26,36,60,70])P(g,hd,()=>rr(g,x,58,8,24,3));
@@ -1759,6 +1779,7 @@ function buildSprites(){
   for(const T of TEAMS){
     for(const k of['guerreiro','arqueiro','heroi','lanceiro','mago']){const c=mkC(64,84);drawSoldier(c.getContext('2d'),T,k);SPR[k+T.i]={c,ax:32,ay:80};}
     {const c=mkC(100,90);drawKnight(c.getContext('2d'),T);SPR['cavaleiro'+T.i]={c,ax:48,ay:86};}
+    {const c=mkC(110,130);drawHeroRider(c.getContext('2d'),T);SPR['heroi'+T.i]={c,ax:48,ay:116};}   // herói montado com a bandeira (só visual: vida/ataque/velocidade iguais)
     {const c=mkC(100,82);drawCatapult(c.getContext('2d'),T);SPR['catapulta'+T.i]={c,ax:48,ay:78};}
     {const c=mkC(220,200);const g=c.getContext('2d');g.translate(0,8);drawCastle(g,T,false);SPR['castelo'+T.i]={c,ax:110,ay:150};}
     {const c=mkC(220,200);drawCastle(c.getContext('2d'),T,true);SPR['ruina'+T.i]={c,ax:110,ay:150};}}
@@ -1897,7 +1918,7 @@ function drawAll(){const g=ctx;g.setTransform(DPR,0,0,DPR,0,0);
   g.globalAlpha=1;
   // nomes dos líderes
   g.font='800 '+Math.round(11+2*vis)+'px system-ui,sans-serif';
-  for(const u of units){if(!u.alive||!u.player)continue;const [x,y]=toS(u.x,u.z,u.y);const ty=y-86*k*u.sc*1.05-6,nm=(u.type==='heroi'&&isLeader(u.player)?'👑 ':'')+(u.type==='heroi'?'Nv.'+((u.player.lvl||0)+1)+' ':'')+u.player.name,w=g.measureText(nm).width+12;
+  for(const u of units){if(!u.alive||!u.player)continue;const [x,y]=toS(u.x,u.z,u.y);const ty=y-(u.type==='heroi'?116*.82:86*1.05)*k*u.sc-6,nm=(u.type==='heroi'&&isLeader(u.player)?'👑 ':'')+(u.type==='heroi'?'Nv.'+((u.player.lvl||0)+1)+' ':'')+u.player.name,w=g.measureText(nm).width+12;
     g.fillStyle='rgba(10,6,4,.78)';g.beginPath();rr(g,x-w/2,ty-9,w,18,9);g.fill();g.strokeStyle=TEAMS[u.team].css;g.lineWidth=2;g.stroke();
     g.fillStyle='#fff';g.fillText(nm,x,ty+.5);
     const P=u.player;if(u.type==='heroi'&&P.say&&G.t<P.sayUntil){const a=Math.min(1,(P.sayUntil-G.t)/.4,(G.t-(P.sayUntil-3.2))/.15);g.globalAlpha=Math.max(0,a);
@@ -1925,10 +1946,13 @@ function drawUnit(g,u,k){const [x,y]=toS(u.x,u.z,u.y);const t=G.t;
   if(DRAW_M[u.type])return DRAW_M[u.type](g,u,x,y,k);
   const key=u.type==='boss'?'boss':u.type+u.team,s=SPR[key];if(!s)return;
   const moving=!u.target,bob=Math.abs(Math.sin(u.anim))*(u.type==='catapulta'?0:3)*k*2;
-  let sc=k*u.sc*(u.type==='boss'?1.4:u.type==='cavaleiro'?1.05:u.type==='catapulta'?1.1:1);
+  let sc=k*u.sc*(u.type==='boss'?1.4:u.type==='cavaleiro'?1.05:u.type==='catapulta'?1.1:u.type==='heroi'?.82:1);
   const face=Math.sin(u.yaw)<0?-1:1;
   g.save();g.translate(x,y-bob);g.scale(face*sc,sc);
   if(u.type!=='catapulta'&&u.type!=='boss'&&u.target&&u.cd>u.rate-.2)g.rotate(.18); // golpe
+  if(u.type==='heroi'){const T0=TEAMS[u.team],fx=26-s.ax,fy=2-s.ay,ph=G.t*5+u.id*.7;   // bandeira do reino tremulando no mastro
+    P(g,T0.css,()=>{g.moveTo(fx,fy);for(let i=1;i<=6;i++)g.lineTo(fx-i*6,fy+Math.sin(ph-i*.8)*3*(i/6));for(let i=6;i>=0;i--)g.lineTo(fx-i*6,fy+22+Math.sin(ph-i*.8)*3*(i/6));g.closePath();},3);
+    g.fillStyle=GOLD;g.beginPath();circ(g,fx-17,fy+11+Math.sin(ph-2.4)*1.5,4.5);g.fill();}
   g.drawImage(s.c,-s.ax,-s.ay);
   if(u.hitT>0){g.globalCompositeOperation='lighter';g.globalAlpha=.5;g.drawImage(s.c,-s.ax,-s.ay);g.globalAlpha=1;g.globalCompositeOperation='source-over';}
   g.restore();
