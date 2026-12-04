@@ -1075,7 +1075,7 @@ function bossDown(src){G.boss=null;let best=-1,bv=0;for(const k in G.bossDmg)if(
   for(const k in G.bossDmg){const i=+k;if(i===best||!TEAMS[i]||!TEAMS[i].alive||!(G.bossDmg[k]>0))continue;
     TEAMS[i].bossPts=(TEAMS[i].bossPts||0)+15;spawn('catapulta',i,{force:true,mission:'invadir'});for(let j=0;j<2;j++)spawn('cavaleiro',i,{force:true,mission:'invadir'});}
   announce('🏆 '+T.nome+' derrubou o Colosso! Espólio: 2 catapultas e 2 cavaleiros. Quem ajudou ganha 1 catapulta e 2 cavaleiros',T.css,3.6);sfx('bonus');camEvent(0,0,8,'bossDown');}
-function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;setTimeout(autoRefresh,6500);sfx(win?'victory':'fall');
+function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;setTimeout(autoRefresh,3000);sfx(win?'victory':'fall');
   const rows=TEAMS.slice().sort((a,b)=>(b.alive-a.alive)||(score(b)-score(a)));
   let mvp=null;for(const id in G.players){const p=G.players[id];if(!mvp||p.dmg>mvp.dmg)mvp=p;}
   $('endT').textContent=win?'👑 VITÓRIA DO REINO '+win.nome.toUpperCase():'⚔️ Empate de reinos caídos';$('endT').style.color=win?win.css:'#fff';
@@ -1884,12 +1884,12 @@ function verBase(){fetch(__url(),{cache:'no-store'}).then(r=>r.ok?r.text():null)
 async function autoRefresh(){let nova=false;
   try{const r=await fetch(__url(),{cache:'no-store'});if(r.ok){const v=__h(await r.text());nova=!!__ver&&v!==__ver;}}catch(_){}
   let ult=0;try{ult=+sessionStorage.getItem('trono-ult')||0;}catch(_){}
-  if(nova||(__errs>0&&Date.now()-ult>600000)){   // versão nova ou algum erro: recarrega limpo e reconecta sozinho
+  if(true){   // sempre: 3 s depois do fim da partida recarrega limpo e volta direto pro jogo, reconectando na live
     try{sessionStorage.setItem('trono-auto',JSON.stringify({live:!!(wsCfg&&wsCfg.u),u:wsCfg&&wsCfg.u,k:wsCfg&&wsCfg.k,t:Date.now()}));sessionStorage.setItem('trono-ult',Date.now());}catch(_){}
     location.replace(location.pathname+'?v='+Date.now());return;}
   if(wsCfg&&wsCfg.u&&(!ws||ws.readyState>1))connect(wsCfg.u,wsCfg.k,true);}  // sem novidade: só garante a live ligada
 function autoVolta(){let a=null;try{a=JSON.parse(sessionStorage.getItem('trono-auto')||'null');sessionStorage.removeItem('trono-auto');}catch(_){}
-  if(!a||Date.now()-a.t>60000)return;closeCfg();if(a.live&&a.u&&a.k)connect(a.u,a.k,true);
+  if(!a||Date.now()-a.t>60000)return;closeCfg();try{$('intro').hidden=true;}catch(_){}if(a.live&&a.u&&a.k)connect(a.u,a.k,true);
   const t=()=>{removeEventListener('pointerdown',t,true);try{unlock();fs();wake();}catch(_){}};addEventListener('pointerdown',t,true);}
 function main(){cv=$('cv');ctx=cv.getContext('2d');resize();addEventListener('resize',resize);
   buildSprites();
