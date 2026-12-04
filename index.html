@@ -893,7 +893,8 @@ function hit(v,dmg,src){if(!v.alive)return;v.hp-=dmg;v.hitT=.15;
     if(v.type==='dragao')announce('🐉 Dragão do '+TEAMS[v.team].nome+' caiu!',TEAMS[v.team].css,2);
     if(v.player){v.player.hero=null;v.player.respawn=G.t+6;}
     sfx(v.type==='boss'||v.type==='dragao'?'boom':'die');}}
-function damageThrone(t,dmg,src){const T=TEAMS[t];if(!T.alive)return;if(src&&src.team>=0&&src.team!==t&&amigo(src.team,t))return;   // aliado não fere o casteloT.hp-=dmg;T.lastHit=G.t;
+function damageThrone(t,dmg,src){const T=TEAMS[t];if(!T.alive)return;if(src&&src.team>=0&&src.team!==t&&amigo(src.team,t))return;      // aliado não fere o castelo
+  T.hp-=dmg;T.lastHit=G.t;
   if(src&&src.team>=0)TEAMS[src.team].thrDmg+=dmg;if(src&&src.player)src.player.dmg+=dmg;
   if(T.hp<T.max*.5&&!T.warned50){T.warned50=true;announce('⚠️ Trono '+T.nome+' em perigo!',T.css,2.2);sfx('alert');camEvent(T.bx,T.bz,3,'trono');}
   else if(T.hp<T.max*.25&&!T.warned25){T.warned25=true;announce('🔥 Trono '+T.nome+' quase caindo!',T.css,2.2);sfx('alert');camEvent(T.bx,T.bz,4,'trono25');}
