@@ -1729,7 +1729,8 @@ function tickCam(dt){const C=CAM;C.rt=(C.rt||0)+dt;C.shake=Math.max(0,C.shake-dt
 let VZ=1,OX=0,OY=0;
 // arrastar o dedo no mapa move a câmera (como Google Maps)
 CONFIG.camLivreSeg=CONFIG.camLivreSeg||8;
-(function(){const cv=document.getElementById('cv');if(!cv)return;cv.style.touchAction='none';
+(function(){return; // arrastar desligado: câmera automática + botões A/B/C/D
+  const cv=document.getElementById('cv');if(!cv)return;cv.style.touchAction='none';
   cv.addEventListener('pointerdown',e=>{const lv=CAM.livreAte>performance.now(),sx=lv?CAM.fxT:CAM.cx,sz=lv?CAM.fzT:CAM.cz;CAM.drag={id:e.pointerId,x:e.clientX,y:e.clientY,fx:sx,fz:sz,lt:performance.now()};CAM.fxT=sx;CAM.fzT=sz;CAM.manual=-1;CAM.ev=null;
     document.querySelectorAll('[data-cam]').forEach(x=>x.classList.remove('act'));try{cv.setPointerCapture(e.pointerId);}catch(_){}});
   cv.addEventListener('pointermove',e=>{const d=CAM.drag;if(!d||d.id!==e.pointerId)return;d.lt=performance.now();const k=PX*zoomOf(CAM.h),lim=H0+1;
