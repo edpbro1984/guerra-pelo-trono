@@ -1082,7 +1082,7 @@ function bossDown(src){G.boss=null;let best=-1,bv=0;for(const k in G.bossDmg)if(
   for(const k in G.bossDmg){const i=+k;if(i===best||!TEAMS[i]||!TEAMS[i].alive||!(G.bossDmg[k]>0))continue;
     TEAMS[i].bossPts=(TEAMS[i].bossPts||0)+15;spawn('catapulta',i,{force:true,mission:'invadir'});for(let j=0;j<2;j++)spawn('cavaleiro',i,{force:true,mission:'invadir'});}
   announce('🏆 '+T.nome+' derrubou o Colosso! Espólio: 2 catapultas e 2 cavaleiros. Quem ajudou ganha 1 catapulta e 2 cavaleiros',T.css,3.6);sfx('bonus');camEvent(0,0,8,'bossDown');}
-function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;setTimeout(autoRefresh,3000);sfx(win?'victory':'fall');
+function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;/* atualização automática desligada a pedido: ao recarregar, a live reenviava jogadores sem eles pedirem */sfx(win?'victory':'fall');
   const rows=TEAMS.slice().sort((a,b)=>(b.alive-a.alive)||(score(b)-score(a)));
   let mvp=null;for(const id in G.players){const p=G.players[id];if(!mvp||p.dmg>mvp.dmg)mvp=p;}
   $('endT').textContent=win?'👑 VITÓRIA DO REINO '+win.nome.toUpperCase():'⚔️ Empate de reinos caídos';$('endT').style.color=win?win.css:'#fff';
