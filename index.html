@@ -1075,7 +1075,7 @@ function bossDown(src){G.boss=null;let best=-1,bv=0;for(const k in G.bossDmg)if(
   for(const k in G.bossDmg){const i=+k;if(i===best||!TEAMS[i]||!TEAMS[i].alive||!(G.bossDmg[k]>0))continue;
     TEAMS[i].bossPts=(TEAMS[i].bossPts||0)+15;spawn('catapulta',i,{force:true,mission:'invadir'});for(let j=0;j<2;j++)spawn('cavaleiro',i,{force:true,mission:'invadir'});}
   announce('🏆 '+T.nome+' derrubou o Colosso! Espólio: 2 catapultas e 2 cavaleiros. Quem ajudou ganha 1 catapulta e 2 cavaleiros',T.css,3.6);sfx('bonus');camEvent(0,0,8,'bossDown');}
-function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;sfx(win?'victory':'fall');
+function endMatch(win,why){G.phase='fim';G.endAt=G.t+9;setTimeout(autoRefresh,6500);sfx(win?'victory':'fall');
   const rows=TEAMS.slice().sort((a,b)=>(b.alive-a.alive)||(score(b)-score(a)));
   let mvp=null;for(const id in G.players){const p=G.players[id];if(!mvp||p.dmg>mvp.dmg)mvp=p;}
   $('endT').textContent=win?'👑 VITÓRIA DO REINO '+win.nome.toUpperCase():'⚔️ Empate de reinos caídos';$('endT').style.color=win?win.css:'#fff';
@@ -1875,11 +1875,28 @@ function drawPacto(){const g=ctx;for(const T of TEAMS){const o=T._tg;if(!T.alive
 // mira enquanto arrasta: mostra onde a câmera vai parar
 function drawMira(){return;const g=ctx,[x,y]=toS(CAM.fxT,CAM.fzT),r=Math.max(18,W*.11);g.save();g.lineWidth=3;g.strokeStyle='#ffd54a';g.setLineDash([8,6]);g.strokeRect(x-r*1.3,y-r,r*2.6,r*2);g.setLineDash([]);g.beginPath();g.arc(x,y,5,0,7);g.fillStyle='#ffd54a';g.fill();g.restore();}
 setInterval(()=>{if(document.hidden)tickGame(.25);},250);
+
+/* ---------- auto-atualizar no fim de cada partida ---------- */
+let __errs=0,__ver=null;addEventListener('error',()=>__errs++);addEventListener('unhandledrejection',()=>__errs++);
+const __url=()=>location.pathname.replace(/index\.html$/,'').replace(/\/?$/,'/')+'index.html?chk='+Date.now();
+const __h=t=>{let h=0;for(let i=0;i<t.length;i+=7)h=(h*31+t.charCodeAt(i))|0;return t.length+':'+h;};
+function verBase(){fetch(__url(),{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>{if(t)__ver=__h(t);}).catch(()=>{});}
+async function autoRefresh(){let nova=false;
+  try{const r=await fetch(__url(),{cache:'no-store'});if(r.ok){const v=__h(await r.text());nova=!!__ver&&v!==__ver;}}catch(_){}
+  let ult=0;try{ult=+sessionStorage.getItem('trono-ult')||0;}catch(_){}
+  if(nova||(__errs>0&&Date.now()-ult>600000)){   // versão nova ou algum erro: recarrega limpo e reconecta sozinho
+    try{sessionStorage.setItem('trono-auto',JSON.stringify({live:!!(wsCfg&&wsCfg.u),u:wsCfg&&wsCfg.u,k:wsCfg&&wsCfg.k,t:Date.now()}));sessionStorage.setItem('trono-ult',Date.now());}catch(_){}
+    location.replace(location.pathname+'?v='+Date.now());return;}
+  if(wsCfg&&wsCfg.u&&(!ws||ws.readyState>1))connect(wsCfg.u,wsCfg.k,true);}  // sem novidade: só garante a live ligada
+function autoVolta(){let a=null;try{a=JSON.parse(sessionStorage.getItem('trono-auto')||'null');sessionStorage.removeItem('trono-auto');}catch(_){}
+  if(!a||Date.now()-a.t>60000)return;closeCfg();if(a.live&&a.u&&a.k)connect(a.u,a.k,true);
+  const t=()=>{removeEventListener('pointerdown',t,true);try{unlock();fs();wake();}catch(_){}};addEventListener('pointerdown',t,true);}
 function main(){cv=$('cv');ctx=cv.getContext('2d');resize();addEventListener('resize',resize);
   buildSprites();
   MAP=new Image();MAP.onload=()=>{mapOK=true;$('load').hidden=true;};MAP.onerror=()=>{$('load').textContent='⚠️ mapa não carregou';};MAP.src='mapa.jpg';
   bindUI();resetMatch();updCount();requestAnimationFrame(frame);setInterval(hud,250);
-  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});}
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  verBase();autoVolta();}
 window.TRONO={ambush,tickGame,score,G,TEAMS,units,CAM,resetMatch,spawnBoss,onChat,onLike,onGift};
 main();
 </script>
