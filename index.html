@@ -135,7 +135,7 @@ button{font:inherit;cursor:pointer}
 <div id="tbar" hidden><b>🧪 ÁREA DE TESTE</b>
   <div class="row"><button id="tJ">💬 entrar</button><button id="tA">⚔️ atacar</button><button id="tL">❤️ curtir</button></div>
   <div class="row"><button id="tG1">🎁 leve</button><button id="tG2">🛡️ médio</button><button id="tG3">🐉 grande</button></div>
-  <div class="row"><button id="tB">👹 Boss</button><button id="tF">🚩 bandeira</button><button id="tT">🏰 trono</button><button id="tE">🕷️ emboscada</button><button id="tR">🔄 rodada</button></div>
+  <div class="row"><button id="tB">👹 Boss</button><button id="tF">🚩 bandeira</button><button id="tT">🏰 trono</button><button id="tE">🕷️ emboscada</button><button id="tR">🔄 rodada</button><button id="tM">🧙 Nv.11</button></div>
 </div>
 <div id="intro">
   <h1>👑 GUERRA PELO TRONO</h1>
@@ -1460,6 +1460,12 @@ function bindUI(){
   $('tT').onclick=()=>{const L=aliveTeams();if(L.length<2)return;const v=pick(L),a=pick(L.filter(t=>t!==v));for(let k=0;k<4;k++)spawn('cavaleiro',a.i,{force:true,mission:'invadir',enemy:v.i,x:v.bx+v.dx*7+rnd(-1,1),z:v.bz+v.dz*7+rnd(-1,1)});damageThrone(v.i,v.max*.3,{team:a.i});};
   $('tE').onclick=()=>ambush();
   $('tB').onclick=()=>{if(!G.boss)spawnBoss();};$('tR').onclick=()=>resetMatch();
+  // teste: leva um jogador ao Nv.11 (herói forte + 2 magos de fogo); se não houver jogador, entra um de teste
+  $('tM').onclick=()=>{let L=Object.values(G.players).filter(p=>p.team!=null&&TEAMS[p.team]&&TEAMS[p.team].alive&&p.lvl<10);
+    if(!L.length){const u=fake();u.id='mg'+Date.now();onChat(u,'entrar '+pick(['a','b','c','d']));L=[G.players[u.id]].filter(p=>p&&p.team!=null);}
+    const p=L[0];if(!p)return;p.lvl=10;p.likes=Math.max(p.likes||0,500);
+    if(p.hero&&p.hero.alive){const h=p.hero;h.sc=STATS.heroi.sc*1.6;h.atk=STATS.heroi.atk*2;h.lvl=10;h.max+=20;h.hp=h.max;burst(h.x,2,h.z,14,TEAMS[p.team].cor,1);}
+    checaMagos(p);};
   $('hL').onclick=()=>{const u=$('u').value.trim().replace(/^@/,''),k=$('k').value.trim();if(!u||!k)return setStatus('Preencha o @ e a chave');
     const t=$('lnk');t.hidden=false;t.value=location.href.split('#')[0]+'#u='+encodeURIComponent(u)+'&k='+encodeURIComponent(k);t.select();};
   document.addEventListener('pointerdown',()=>{unlock();wake();},{passive:true});
