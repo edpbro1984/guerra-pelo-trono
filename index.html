@@ -652,7 +652,7 @@ const CONFIG={
   bossEm:[80,200],           // segundos da partida em que o Boss entra
   narrador:true,             // voz do narrador nos eventos (false = desliga)
   maxTropasPorReino:30,
-  guardasFixos:{qtd:4,nv:3,renasceSeg:30},   // 4 arqueiros Nv.3 fixos em cada base (não saem dela); morto renasce em 30 s
+  guardasFixos:{qtd:4,nv:1.5,nvMostra:2,vida:180,renasceSeg:30,renascem:2},   // 4 arqueiros fixos por base (ataque Nv.1,5, mostra Nv2, vida de cavaleiro); todos mortos: voltam só 2 em 30 s; mortos de novo: acabou
   recuarSeg:60,
   pactoPedidoSeg:30,         // pedido de pacto fica no castelo até 30 s esperando aceitar/negar
   traidorSeg:60,             // marca de traidor no castelo por 1 min              // "recuar": as tropas ficam na base só 1 min; depois voltam a atacar (tem que pedir recuar de novo)
@@ -987,7 +987,7 @@ const G={pacto:[-1,-1,-1,-1],pedido:[null,null,null,null],t:0,phase:'jogo',endAt
   lastBot:0,nextBot:20,players:{},intensity:0};
 function resetMatch(){
   for(const u of units)u.alive=false;units.length=0;projs.length=0;parts.length=0;
-  for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,guardaIni:0,guardaT:0,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,like250:0,cls:0,defUntil:0,atkUntil:0,atkEnemy:-1,
+  for(const T of TEAMS){Object.assign(T,{hp:2600,max:2600,alive:true,guardaIni:0,guardaT:0,guardaOnda:0,lvl:0,kills:0,thrDmg:0,flagT:0,buffUntil:0,spawnT:rnd(0,2),likeMom:0,likeAcc:0,like250:0,cls:0,defUntil:0,atkUntil:0,atkEnemy:-1,
     warned50:false,warned25:false,lastAlert:0,lastHit:-99,fallT:0,bossPts:0});}
   nextAmbush=rnd(44,64);Object.assign(G,{t:0,phase:'jogo',boss:null,bossDone:[],bossDmg:{},lastBot:0,nextBot:rnd(12,20),intensity:0,lastBossT:0});
   G.flag={owner:-1,prog:[0,0,0,0],hold:0,holdT:0};G.pacto=[-1,-1,-1,-1];G.pedido=[null,null,null,null];for(const T of TEAMS)T.traidorAte=0;
@@ -999,13 +999,19 @@ function resetMatch(){
 }
 // arqueiros fixos: ficam na base atirando em quem chegar perto, mesmo quando o reino está todo em incursão
 function guardas(dt){const C=CONFIG.guardasFixos;if(!C||!C.qtd)return;
-  for(const T of TEAMS){if(!T.alive)continue;T.guardaT=(T.guardaT||0)-dt;
-    const n=units.filter(x=>x.alive&&x.team===T.i&&x.fixo).length;
-    if(n<C.qtd&&(T.guardaT<=0||!T.guardaIni)){const pos=[[4.2,-2.4],[4.2,2.4],[2.2,-3.6],[2.2,3.6]],usados=units.filter(x=>x.alive&&x.team===T.i&&x.fixo).map(x=>x.fixo.k);
-      for(let k=0;k<C.qtd&&units.filter(x=>x.alive&&x.team===T.i&&x.fixo).length<C.qtd;k++){if(usados.includes(k))continue;const q=pos[k%4];
-        const a=spawn('arqueiro',T.i,{force:true,mission:'defender',nv:C.nv,x:T.bx+T.dx*q[0]+T.dz*q[1],z:T.bz+T.dz*q[0]-T.dx*q[1]});
-        if(a){a.fixo={k,r:q[0],s:q[1]};a.defUntil=0;a.enemy=-1;if(T.guardaIni)break;}}
-      T.guardaIni=1;T.guardaT=C.renasceSeg;}}}
+  // começo da partida: 4 por base. Todos derrotados: renascem só 2 (após renasceSeg). Derrotados de novo: não voltam mais nesta partida.
+  for(const T of TEAMS){if(!T.alive)continue;
+    const vivos=units.filter(x=>x.alive&&x.team===T.i&&x.fixo);
+    let n=0;
+    if(!T.guardaIni){n=C.qtd;T.guardaIni=1;T.guardaOnda=1;}
+    else if(vivos.length===0&&T.guardaOnda===1){T.guardaT=(T.guardaT||C.renasceSeg)-dt;if(T.guardaT<=0){n=C.renascem||2;T.guardaOnda=2;T.guardaT=0;}}
+    if(!n)continue;
+    const pos=[[4.2,-2.4],[4.2,2.4],[2.2,-3.6],[2.2,3.6]],m=teamMul(T.i);
+    for(let k=0;k<n;k++){const q=pos[k%4];
+      const a=spawn('arqueiro',T.i,{force:true,mission:'defender',nv:C.nv,x:T.bx+T.dx*q[0]+T.dz*q[1],z:T.bz+T.dz*q[0]-T.dx*q[1]});
+      if(a){a.fixo={k,r:q[0],s:q[1]};a.defUntil=0;a.enemy=-1;
+        if(C.vida){a.max=C.vida*m.h;a.hp=a.max;}   // vida de cavaleiro
+        a.nv=C.nvMostra||a.nv;}}}}   // ataque Nv.1,5, aparece como Nv2
 function aliveTeams(){return TEAMS.filter(t=>t.alive);}
 function score(T){return Math.round(T.kills*2+T.flagT*1.5+T.thrDmg*.03+(T.alive?T.hp*.02:0)+(T.bossPts||0));}
 function tickGame(dt){
