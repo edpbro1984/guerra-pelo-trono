@@ -1767,49 +1767,52 @@ function buildSprites(){
 }
 
 /* ---------- câmera diretora (2D: zoom e deslocamento suaves) ---------- */
-const CAM={h:.95,hT:.95,fx:0,fz:0,fxT:0,fzT:0,manual:-1,ev:null,lastEv:0,shot:null,si:0,shake:0,cx:0,cz:0};
+const CAM={h:1.2,hT:1.2,fx:0,fz:0,fxT:0,fzT:0,manual:-1,ev:null,lastEv:0,shot:null,si:0,shake:0,cx:0,cz:0};
 function camEvent(x,z,prio,tag,follow){if(CAM.manual>=0||CAM.drag||CAM.livreAte>performance.now())return;if(CAM.ev&&CAM.ev.prio>=prio)return;
   if(CAM.ev&&CAM.ev.tag===tag&&performance.now()-CAM.lastEv<8000)return;CAM.ev={x,z,prio,tag,follow,t:0,dur:EVDUR[Object.keys(EVDUR).find(k=>String(tag).toLowerCase().startsWith(k))]||4};CAM.lastEv=performance.now();}
 // quanto tempo a câmera fica no detalhe (foco rápido e volta pro sobrevoo)
 const EVDUR={entra:3.2,dragao:5.5,trono:3.5,queda:5,bossdown:4,boss:5,vitoria:6,bandeira:3.5,cerco:3,emb:4};
 let fullZ=1;
-function zoomOf(h){return fullZ*lerp(5.2,1,h);}
+function zoomOf(h){return h>1?fullZ/h:fullZ*lerp(5.2,1,h);}   // acima de 100% abre além do mapa inteiro (120% = as 4 bases com folga)
 // onde a luta está mais forte agora (célula de 8x8 com mais tropas em combate)
 function hotspot(){const m=new Map();let best=null,bn=0;
   for(const u of units){if(!u.alive||!u.target)continue;const k=Math.floor(u.x/8)+','+Math.floor(u.z/8);const c=m.get(k)||{n:0,x:0,z:0};
     c.n+=u.type==='boss'||u.monster?4:1;c.x+=u.x;c.z+=u.z;c.c=(c.c||0)+1;m.set(k,c);if(c.n>bn){bn=c.n;best=c;}}
   return best&&bn>=3?{x:best.x/best.c,z:best.z/best.c,n:bn}:null;}
-const SEQ=['luta','passeio','luta','reino','luta','passeio','bandeira','luta','reino'];const HMIN=.5;let lastGeral=-99;
-function newShot(){const C=CAM;let kind;
-  if(C.rt-lastGeral>=28){lastGeral=C.rt;kind='geral';}else kind=SEQ[C.si++%SEQ.length];
-  if(G.boss&&G.boss.alive&&C.si%3===0)kind='boss';
-  const alive=TEAMS.filter(t=>t.alive),S={kind,t:0};
-  if(kind==='luta'){const h=hotspot();if(!h)return newShotKind('passeio');S.x=h.x;S.z=h.z;S.dur=rnd(6,8);S.h=rnd(.4,.5);}
-  else if(kind==='passeio')return newShotKind('passeio');
-  else if(kind==='geral'){S.x=0;S.z=0;S.dur=7.5;S.h=1;S.still=true;}
-  else if(kind==='reino'){const hit=alive.filter(t=>G.t-t.lastHit<4).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0];const T=hit||(alive.length?alive[(C.ri=(C.ri||0)+1)%alive.length]:TEAMS[0]);S.x=T.bx*.85;S.z=T.bz*.85;S.dur=5;S.h=rnd(.42,.5);S.orb=true;}
-  else if(kind==='bandeira'){S.x=0;S.z=0;S.dur=4.5;S.h=.42;S.orb=true;}
-  else if(kind==='boss'){S.follow=G.boss;S.x=G.boss.x;S.z=G.boss.z;S.dur=6;S.h=.42;}
-  return S;}
+const HMIN=.5,HGERAL=1.2;let lastGeral=-99;
+/* câmera drone: passa a maior parte do tempo no alto (120%) vendo as 4 bases, e mergulha nos acontecimentos.
+   Prioridade: Boss > castelo sendo atacado > confronto grande > exército em formação > briga pequena > sobrevoo baixo */
+function newShot(){const C=CAM,alive=TEAMS.filter(t=>t.alive);
+  if(C.shot&&C.shot.kind!=='geral'||!C.shot){lastGeral=C.rt;return{kind:'geral',t:0,x:0,z:0,dur:rnd(7,10),h:HGERAL};}
+  if(G.boss&&G.boss.alive&&Math.random()<.6)return{kind:'boss',t:0,follow:G.boss,x:G.boss.x,z:G.boss.z,dur:6,h:.5};
+  const hit=alive.filter(t=>G.t-t.lastHit<3).sort((a,b)=>a.hp/a.max-b.hp/b.max)[0];
+  if(hit)return{kind:'reino',t:0,x:hit.bx*.85,z:hit.bz*.85,dur:5.5,h:.52,orb:true};
+  const h=hotspot();
+  if(h&&h.n>=6)return{kind:'luta',t:0,x:h.x,z:h.z,dur:rnd(5.5,7),h:.5};
+  const F=typeof forms!=='undefined'&&forms.length?forms[Math.floor(Math.random()*forms.length)]:null;
+  if(F)return{kind:'exercito',t:0,form:F,x:F.x,z:F.z,dur:6,h:.6};
+  if(h)return{kind:'luta',t:0,x:h.x,z:h.z,dur:4,h:.72};
+  if(Math.random()<.5)return{kind:'geral',t:0,x:0,z:0,dur:rnd(5,7),h:HGERAL};
+  return newShotKind('passeio');}
 function newShotKind(k){const L=TEAMS.filter(t=>t.alive),A=L.length?pick(L):TEAMS[0];let B=pick(TEAMS.filter(t=>t!==A));
-  return{kind:'passeio',t:0,dur:rnd(9,11),h:rnd(.42,.5),path:[[A.bx*.82,A.bz*.82],[0,0],[B.bx*.82,B.bz*.82]]};}
+  return{kind:'passeio',t:0,dur:rnd(8,10),h:rnd(.8,.9),path:[[A.bx*.82,A.bz*.82],[0,0],[B.bx*.82,B.bz*.82]]};}
 function tickCam(dt){const C=CAM;C.rt=(C.rt||0)+dt;C.shake=Math.max(0,C.shake-dt*2.2);
   if(C.drag||C.livreAte>performance.now()){C.hT=C.drag?1:.85;C.ev=null;}   // arrastando: sobe a 100% e segue o dedo · solto: desce a 85%, fica parado 8 s e volta ao automático
   else if(C.manual>=0){const T=TEAMS[C.manual];C.fxT=T.bx*.8;C.fzT=T.bz*.8;C.hT=.4;}
   else if(C.ev){const e=C.ev;e.t+=dt;if(e.follow&&e.follow.alive){e.x=e.follow.x;e.z=e.follow.z;}
     if(e.t<.6){C.hT=Math.max(C.h,HMIN);C.fxT=lerp(C.fx,e.x,.6);C.fzT=lerp(C.fz,e.z,.6);}  // sai rápido de onde está
-    else if(e.t<.6+e.dur){C.hT=HMIN;C.fxT=e.x;C.fzT=e.z;}   // foco no detalhe a 50%
+    else if(e.t<.6+e.dur){C.hT=/^(trono|queda|dragao|boss|vitoria|cerco)/i.test(String(e.tag))?HMIN:.72;C.fxT=e.x;C.fzT=e.z;}   // grande: mergulha a 50% · pequeno: 72%
     else{C.ev=null;C.shot=null;}}
   else{let S=C.shot;if(!S||S.t>=S.dur){S=C.shot=newShot();}S.t+=dt;const p=S.t/S.dur;
     if(S.follow&&S.follow.alive){S.x=S.follow.x;S.z=S.follow.z;}
+    if(S.form){if(S.form.alive){S.x=S.form.x;S.z=S.form.z;}else S.t=S.dur;}
     if(S.kind==='luta'&&(S.t%1.5)<dt){const h=hotspot();if(h){S.x=lerp(S.x,h.x,.6);S.z=lerp(S.z,h.z,.6);}}
     let x=S.x,z=S.z;
     if(S.path){const q=p<.5?p*2:(p-.5)*2,a=S.path[p<.5?0:1],b=S.path[p<.5?1:2],e=q*q*(3-2*q);x=lerp(a[0],b[0],e);z=lerp(a[1],b[1],e);}
     if(S.orb){x+=Math.cos(S.t*.5)*2.5;z+=Math.sin(S.t*.5)*2.5;}
-    if(!S.still){x+=Math.sin(G.t*.37)*1.2;z+=Math.cos(G.t*.29)*1.2;} // nunca fica parada
-    // sobrevoo: a maior parte do tempo entre 85% e 100%, alternando devagar (só desce para 50% nos detalhes = camEvent)
-    C.fxT=x;C.fzT=z;C.hT=.925+.075*Math.sin(C.rt*.3);}
-  const sp=C.ev?(C.ev.t<.6?3.2:2):(C.shot&&C.shot.still?1.6:.9),mv=C.ev?3.4:1.6;
+    x+=Math.sin(G.t*.37)*1.2;z+=Math.cos(G.t*.29)*1.2;   // drone: nunca fica parada
+    C.fxT=x;C.fzT=z;C.hT=S.kind==='geral'?S.h-.05+.05*Math.sin(C.rt*.35):S.h+.03*Math.sin(C.rt*.5);}
+  const sp=C.ev?(C.ev.t<.6?2.2:1.6):.85,mv=C.ev?3.4:1.6;
   if(C.drag||C.livreAte>performance.now()){C.h+=(C.hT-C.h)*Math.min(1,dt*3);C.fx=C.fxT;C.fz=C.fzT;}else
   C.h+=(C.hT-C.h)*Math.min(1,dt*sp);if(C.manual<0)C.h=Math.max(C.h,HMIN-.001);C.fx+=(C.fxT-C.fx)*Math.min(1,dt*mv);C.fz+=(C.fzT-C.fz)*Math.min(1,dt*mv);
   const z=zoomOf(C.h),hw=W/2/z/PX,hh=(H*.5)/z/PX,lim=H0+1;
