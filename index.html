@@ -110,11 +110,10 @@ button{font:inherit;cursor:pointer}
   <tr><td>👑 coroa</td><td>maior nível manda em todos</td></tr>
   <tr><td>🪖 suas tropas</td><td>você pode recuá-las</td></tr></table></div>
 <div id="gP" hidden><h3>🎁 CURTIDAS &amp; PRESENTES</h3><table>
-  <tr><td>❤️ 15 curtidas</td><td>3 soldados</td></tr>
-  <tr><td>❤️ 100 curtidas</td><td>2 soldados Nv.2</td></tr>
-  <tr><td>❤️ 150 curtidas</td><td>2 cavaleiros</td></tr>
-  <tr><td>❤️ 500 curtidas</td><td>cavaleiro Nv.2</td></tr>
-  <tr><td>❤️ 50 suas</td><td>herói +1 nível</td></tr>
+  <tr><td>❤️ 100 suas</td><td>4 soldados</td></tr>
+  <tr><td>❤️ 250 do reino</td><td>2 soldados Nv.2</td></tr>
+  <tr><td>❤️ 67 suas</td><td>herói +1 nível (máx 1 a cada 25 s)</td></tr>
+  <tr><td>🎁 sem reino</td><td>apoio dividido entre as 4 bases</td></tr>
   <tr><td>🧙 herói Nv.11</td><td>2 magos de fogo</td></tr>
   <tr><td>🌹 cada rosa</td><td>1 soldado Nv.2</td></tr>
   <tr><td>🌹 5ª rosa</td><td>2 soldados Nv.2</td></tr>
@@ -685,7 +684,9 @@ const CONFIG={
              'perfume':'medio','doughnut':'medio','donut':'medio','hand hearts':'medio',
              'galaxy':'pesado','lion':'pesado','universe':'pesado','dragon flower':'pesado','rosa-dragão':'pesado'}
   },
-  curtidas:{tropaACada:15,tropasPorVez:3,nv2ACada:100,cavalariaACada:150,cavNv2ACada:500,evoluiACada:50,loteSeg:5},   // magos: herói Nv.11 ganha 2 magos (renascem em 30 s)
+  curtidas:{individualACada:100,individualSoldados:4,grupoACada:250,grupoSoldadosNv2:2,limiteExtrasJogador:24,limiteExtrasGrupo:12,janelaSeg:300,maxPorMinuto:300,evoluiACada:67,nivelIntervaloSeg:25,presenteNivel:0.75,loteSeg:5},
+  // curtidas: 100 de um jogador = 4 soldados comuns · 250 somadas do grupo (reino) = 2 soldados Nv.2 · teto de extras por janela de 5 min · máx 300 curtidas/min por jogador (anti-autoclicker) · líder sobe 1 nível a cada 67 curtidas, no máx 1 nível a cada 25 s · presente leve = 0,75 nível (Nv.11 ~25% mais lento)
+  apoioGeral:{soldadoPorMoeda:1,maxPorBase:12},   // presente de espectador neutro: valor dividido igual entre todas as bases vivas   // magos: herói Nv.11 ganha 2 magos (renascem em 30 s)
   magos:{renasceSeg:30},   // 15 curtidas de um reino = 2 soldados · 250 = 2 cavaleiros · 100 curtidas de um jogador = líder sobe 1 nível · curtidas processadas em lote
   bots:{eventoSeg:[22,40]}     // sem jogadores: os bots "mandam presentes" nesse intervalo para mostrar tudo
 };
@@ -1171,7 +1172,7 @@ function smallestTeam(){const L=aliveTeams();if(!L.length)return 0;return L.slic
 function playerOf(u,create){let p=G.players[u.id];if(!p&&create){p=G.players[u.id]={id:u.id,name:clean(u.name),photo:u.photo,team:null,hero:null,respawn:0,lvl:1,likes:0,dmg:0,kills:0};}   // líder nasce Nv.2 (lvl 1 = Nv.2)
   if(p&&u.name)p.name=clean(u.name);return p;}
 function join(u,t,silent){const p=playerOf(u,true);if(t<0||!TEAMS[t].alive)t=smallestTeam();
-  if(p.team===t){if(!silent)popup('🛡️ '+p.name+' já está no '+TEAMS[t].nome,TEAMS[t].css,1.2);return p;}if(p.hero){p.hero.alive=false;p.hero=null;}if(p.mg)for(const m of p.mg){if(m.u)m.u.alive=false;m.u=null;m.t=0;}p.team=t;p.respawn=G.t;p.showCam=true;p.joinT=G.t;
+  if(p.team===t){if(!silent)p.escolheu=true;if(!silent)popup('🛡️ '+p.name+' já está no '+TEAMS[t].nome,TEAMS[t].css,1.2);return p;}if(p.hero){p.hero.alive=false;p.hero=null;}if(p.mg)for(const m of p.mg){if(m.u)m.u.alive=false;m.u=null;m.t=0;}p.team=t;p.respawn=G.t;p.showCam=true;p.joinT=G.t;if(!silent)p.escolheu=true;
   if(!silent){popup('🛡️ '+p.name+' entrou no '+TEAMS[t].nome,TEAMS[t].css);sfx('ok');}
   updCount();return p;}
 function troopCount(t){let n=0;for(const x of units)if(x.alive&&x.team===t&&x.type!=='dragao'&&!x.player)n++;return n;}
@@ -1220,29 +1221,45 @@ function onChat(u,txt){const w=norm(txt).replace(/!/g,' ').split(' ').filter(Boo
   if(w.length===1&&teamFromWord(w[0])>=0){if(onCool(u.id,'entrar',C.entrar.esperaSeg))return;join(u,teamFromWord(w[0]));}
 }
 function onLike(u,n){const p=G.players[u.id]||join(u,-1,true);const T=TEAMS[p.team];if(!T||!T.alive)return;   // castelo caído não volta: quem quiser lutar entra em outro reino
-  T.likeMom+=n;T.likeAcc+=n;
-  const CC=CONFIG.curtidas,cap=()=>troopCount(T.i)>=CONFIG.maxTropasPorReino+25+(T.defUntil>G.t?CONFIG.extraNaDefesa:0);
-  while(T.likeAcc>=CC.tropaACada){T.likeAcc-=CC.tropaACada;   // 15 curtidas = 3 soldados sorteados (espadachim, arqueiro, lanceiro; nunca só espadachim)
-    for(const c of tresCls()){if(cap())break;spawn(c,T.i,{force:true,mission:'invadir'});}}
-  T.like100=(T.like100||0)+n;while(T.like100>=CC.nv2ACada){T.like100-=CC.nv2ACada;
-    for(let k=0;k<2;k++)spawn(randCls(),T.i,{force:true,mission:'invadir',nv:2});
-    announce('⭐ 100 curtidas do Reino '+T.nome+'! 2 soldados Nv.2',T.css,2.2);sfx('gift');}
-  T.like250+=n;while(T.like250>=CC.cavalariaACada){T.like250-=CC.cavalariaACada;
-    for(let k=0;k<2;k++)spawn('cavaleiro',T.i,{force:true,mission:'invadir'});
-    announce('🐎 150 curtidas do Reino '+T.nome+'! 2 cavaleiros saíram do castelo',T.css,2.6);sfx('gift2');camEvent(T.exitX,T.exitZ,3,'cerco');}
-  T.like500=(T.like500||0)+n;while(T.like500>=CC.cavNv2ACada){T.like500-=CC.cavNv2ACada;
-    spawn('cavaleiro',T.i,{force:true,mission:'invadir',nv:2});
-    announce('🏇 500 curtidas do Reino '+T.nome+'! Cavaleiro Nv.2 em campo',T.css,2.6);sfx('gift2');camEvent(T.exitX,T.exitZ,3,'cerco');}
+  const CC=CONFIG.curtidas,now=performance.now()/1000;
+  // anti-autoclicker: no máximo 300 curtidas contadas por jogador por minuto (o excesso é ignorado)
+  if(!p.lkMin||now-p.lkMin>=60){p.lkMin=now;p.lkN=0;}
+  n=Math.max(0,Math.min(n|0,CC.maxPorMinuto-p.lkN));if(!n)return;p.lkN+=n;
+  T.likeMom+=n;
+  // janela de 5 min dos extras por curtida (jogador e grupo)
+  if(!p.exT||now-p.exT>=CC.janelaSeg){p.exT=now;p.exN=0;}
+  if(!T.exT||now-T.exT>=CC.janelaSeg){T.exT=now;T.exN=0;}
+  const cap=()=>troopCount(T.i)>=CONFIG.maxTropasPorReino+25+(T.defUntil>G.t?CONFIG.extraNaDefesa:0);
+  // individual: a cada 100 curtidas do MESMO jogador = 4 soldados comuns (sem tropa de nível alto)
+  p.likeInd=(p.likeInd||0)+n;
+  while(p.likeInd>=CC.individualACada){p.likeInd-=CC.individualACada;
+    let k=0;for(const c of tresCls().concat([randCls()])){if(p.exN>=CC.limiteExtrasJogador||cap())break;spawn(c,T.i,{force:true,mission:'invadir',owner:p.id});p.exN++;k++;}
+    if(k)popup('❤️ '+p.name+' · 100 curtidas: +'+k+' soldados',T.css,1.6);}
+  // grupo: a cada 250 curtidas somadas do reino = 2 soldados Nv.2
+  T.likeGrp=(T.likeGrp||0)+n;
+  while(T.likeGrp>=CC.grupoACada){T.likeGrp-=CC.grupoACada;
+    let k=0;for(let i=0;i<CC.grupoSoldadosNv2;i++){if(T.exN>=CC.limiteExtrasGrupo)break;spawn(randCls(),T.i,{force:true,mission:'invadir',nv:2});T.exN++;k++;}
+    if(k){announce('⭐ 250 curtidas do Reino '+T.nome+'! '+k+' soldados Nv.2',T.css,2.2);sfx('gift');}}
   hearts(T.i,Math.min(4,1+Math.floor(n/6)));if(typeof domHearts==='function')domHearts(T,Math.min(6,2+Math.floor(n/5)));likeChip(p,n);
-  // a cada 100 curtidas do jogador, o líder dele sobe um nível
-  p.likes=(p.likes||0)+n;const E=CONFIG.curtidas.evoluiACada;
-  while(p.likes>=E){p.likes-=E;if(p.lvl>=10)break;p.lvl++;
-    if(p.hero&&p.hero.alive){const h=p.hero;h.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);h.max+=20;h.hp=h.max;h.atk=STATS.heroi.atk*(1+p.lvl*.1);h.lvl=p.lvl;burst(h.x,2,h.z,14,T.cor,1);}
-    popup('⬆️ '+p.name+' subiu para Nv.'+(p.lvl+1),T.css,2.2);sfx('ok');checaMagos(p);}
+  // líder sobe 1 nível a cada 67 curtidas, no máximo 1 nível a cada 25 s por curtida (saltos rápidos ficam com os presentes)
+  const E=CC.evoluiACada;p.likes=Math.min((p.likes||0)+n,E*2);
+  if(p.likes>=E&&p.lvl<10&&(!p.lkLvlT||now-p.lkLvlT>=CC.nivelIntervaloSeg)){p.likes-=E;p.lkLvlT=now;subirNivel(p,T);}
   if(p.hero&&p.hero.alive)p.hero.rage=Math.max(p.hero.rage,1.5);}
+function subirNivel(p,T){if(p.lvl>=10)return;p.lvl++;
+  if(p.hero&&p.hero.alive){const h=p.hero;h.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);h.max+=20;h.hp=h.max;h.atk=STATS.heroi.atk*(1+p.lvl*.1);h.lvl=p.lvl;burst(h.x,2,h.z,14,T.cor,1);}
+  popup('⬆️ '+p.name+' subiu para Nv.'+(p.lvl+1),T.css,2.2);sfx('ok');checaMagos(p);}
+/* presente de espectador neutro (não escolheu reino): o valor é dividido igual entre todas as bases vivas, com aviso discreto */
+function apoioGeral(u,moedas,name){const L=aliveTeams();if(!L.length)return;const A=CONFIG.apoioGeral;
+  const cada=moedas*A.soldadoPorMoeda/L.length;G.apoioAcc=G.apoioAcc||{};let deu=0;
+  for(const T of L){let v=(G.apoioAcc[T.i]||0)+cada;let n=Math.floor(v);G.apoioAcc[T.i]=v-n;n=Math.min(n,A.maxPorBase);
+    for(let k=0;k<n;k++)spawn(randCls(),T.i,{force:true,mission:'invadir',nv:2});if(n){burst(T.bx,6,T.bz,6,T.cor,.8);deu=Math.max(deu,n);}}
+  const nm=clean(u.name||'Espectador');
+  popup('🤝 '+nm+' apoiou todas as bases'+(deu?' · +'+deu+' Nv.2 cada':''),'#ffffff',2.2);sfx('ok');}
 function tierOf(dia,name){const nm=String(name||'').toLowerCase().trim(),P=CONFIG.presentes;
   if(P.porNome[nm])return P.porNome[nm];if(dia>P.medioAte)return 'pesado';if(dia>P.leveAte)return 'medio';return 'leve';}
-function onGift(u,dia,count,name,rc){const p=G.players[u.id]||join(u,-1,true);if(!TEAMS[p.team].alive)join(u,-1,true);
+function onGift(u,dia,count,name,rc){const p0=G.players[u.id];
+  if(!p0||!p0.escolheu){apoioGeral(u,Math.max(1,dia|0)*Math.max(1,count|0),name);return;}   // espectador neutro: apoio dividido entre as bases
+  const p=p0;if(p.team==null||!TEAMS[p.team]||!TEAMS[p.team].alive)join(u,-1,true);
   if(/^(rose|rosa)$/i.test(String(name||'').trim()))return dia>=10?roseGift(p,count*10,0,true):roseGift(p,count,rc||count);   // a Rosa de 10 moedas vale 10 rosas
   // tabela por moedas (valor de 1 presente): 50+ = dragão · 25+ = catapulta · 15+ = cavaleiro
   const T=TEAMS[p.team],P=CONFIG.presentes;
@@ -1267,7 +1284,7 @@ function roseGift(p,n,total,dez){const t=p.team,T=TEAMS[t];if(!T||!T.alive)retur
   giftPop('🌹',p.name+(dez?' mandou a Rosa de 10!':' mandou rosa!'),'+'+txt+' · 🌹'+p.rosas,T,false,p);sfx(cav?'gift2':'gift');burst(T.bx,6,T.bz,10,T.cor,1);}
 function giftEffect(t,tier,p,name,n){const T=TEAMS[t];if(!T||!T.alive)return;n=n||1;const who=p?p.name:'';
   if(tier==='leve'){for(let k=0;k<n;k++)spawn(Math.random()<.6?'guerreiro':'arqueiro',t,{force:true,mission:'invadir',nv:2,owner:p?p.id:0});
-    if(p){p.lvl=Math.min(10,p.lvl+1);if(p.hero&&p.hero.alive){p.hero.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);p.hero.atk=STATS.heroi.atk*(1+p.lvl*.1);p.hero.lvl=p.lvl;p.hero.max+=20;p.hero.hp=p.hero.max;}checaMagos(p);}
+    if(p){p.lvlFrac=(p.lvlFrac||0)+CONFIG.curtidas.presenteNivel;const up=Math.floor(p.lvlFrac);p.lvlFrac-=up;p.lvl=Math.min(10,p.lvl+up);if(up&&p.hero&&p.hero.alive){p.hero.sc=STATS.heroi.sc*(1+Math.min(p.lvl,10)*.06);p.hero.atk=STATS.heroi.atk*(1+p.lvl*.1);p.hero.lvl=p.lvl;p.hero.max+=20;p.hero.hp=p.hero.max;}checaMagos(p);}
     giftPop('🎁',who?who+' mandou reforço!':'Reforço do '+T.nome+'!','+'+n+(n>1?' soldados':' soldado')+' Nv.2',T,false,p);sfx('gift');}
   else if(tier==='medio'){T.lvl=Math.min(6,T.lvl+1);spawn('catapulta',t,{force:true,mission:'invadir',owner:p?p.id:0});
     for(let k=0;k<2;k++)spawn('cavaleiro',t,{force:true,mission:'invadir',owner:p?p.id:0});
@@ -1410,7 +1427,7 @@ const ALIAS={};
 function resolveId(u){const uq=u.uq?'uq:'+u.uq.toLowerCase():'',ui=u.uid?String(u.uid):'';
   if(uq&&ui){ALIAS[ui]=uq;const a=G.players[ui],b=G.players[uq];
     if(a&&!b){G.players[uq]=a;a.id=uq;delete G.players[ui];}
-    else if(a&&b&&a!==b){b.lvl=Math.max(b.lvl,a.lvl);b.likes=(b.likes||0)+(a.likes||0);b.dmg=(b.dmg||0)+(a.dmg||0);if(a.hero)a.hero.alive=false;delete G.players[ui];}
+    else if(a&&b&&a!==b){b.lvl=Math.max(b.lvl,a.lvl);b.escolheu=b.escolheu||a.escolheu;b.likes=(b.likes||0)+(a.likes||0);b.dmg=(b.dmg||0)+(a.dmg||0);if(a.hero)a.hero.alive=false;delete G.players[ui];}
     return uq;}
   if(ui){if(ALIAS[ui])return ALIAS[ui];if(G.players[ui])return ui;
     const nm=clean(u.name||''),same=Object.values(G.players).filter(q=>q.name===nm&&String(q.id).startsWith('uq:'));if(nm&&nm!=='anon'&&same.length===1){ALIAS[ui]=same[0].id;return same[0].id;}
