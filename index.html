@@ -155,6 +155,11 @@ button{font:inherit;cursor:pointer}
   <h2>SOM</h2>
   <input id="vol" type="range" min="0" max="1" step="0.05" style="width:100%">
   <p style="margin-top:8px;opacity:.6">Área de teste: botão 🧪 no rodapé. Comandos e presentes se ajustam no bloco CONFIG do código.</p>
+  <details id="ghBox" style="margin-top:10px;opacity:.85"><summary style="cursor:pointer;font-size:12px;color:var(--gold);letter-spacing:.06em;padding:6px 0">🎁 Histórico de presentes</summary>
+  <p id="ghSum">Nenhum ainda.</p>
+  <div id="ghList" style="max-height:220px;overflow-y:auto;font-size:12px;line-height:1.5;opacity:.85"></div>
+  <div class="row"><button id="ghCsv">Baixar planilha</button><button id="ghClear">Apagar</button></div>
+  </details>
 </div>
 <div id="load">⏳ Carregando o reino…</div><div id="err" hidden></div>
 <script>/* ===== 📷 Câmera com filtro (MediaPipe Face Landmarker) =====
@@ -1445,12 +1450,31 @@ function handleItem(m){const type=typeOf(m);let d=m.data&&typeof m.data==='objec
     // combo: aplica só o que é novo (mostra na hora, sem contar duas vezes)
     const key=u.id+'|'+gid,prev=streak[key]||0,delta=Math.max(0,rc-prev);
     if(streaking)streak[key]=rc;else delete streak[key];
+    if(!streaking)try{ghLog(u,name||gid,rc,dia);}catch(e){}
     if(delta>0)onGift(u,dia,delta,name,rc);return;}
   if(/like/i.test(type)){queueLike(u,Math.min(200,fanNum(d.likeCount,d.count,m.likeCount)||1));return;}
   const txt=textOf(d,m);if(txt&&(/chat|comment/i.test(type)||!type))onChat(u,txt);}
 
 /* ---------- interface ---------- */
-function bindUI(){
+/* ---------- histórico de presentes (só live real; fica salvo neste aparelho) ---------- */
+const GH_KEY='trono-gifts';let gh=[];try{gh=JSON.parse(localStorage.getItem(GH_KEY)||'[]');}catch(e){gh=[];}let ghLast='';
+function ghEsc(x){return String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function ghLog(u,g,n,c){const k=u.id+'|'+g+'|'+n,now=Date.now();if(ghLast===k&&now-(ghLog.t||0)<5000)return;ghLast=k;ghLog.t=now;
+  let live='';try{live=(JSON.parse(localStorage.getItem('trono-cfg')||'{}').u)||'';}catch(e){}
+  gh.push({t:now,l:live,u:u.name||u.uq||'?',g:String(g||'?'),n:Math.max(1,+n||1),c:+c||0});if(gh.length>5000)gh.splice(0,gh.length-5000);
+  try{localStorage.setItem(GH_KEY,JSON.stringify(gh));}catch(e){}if(!$('cfg').hidden&&$('ghBox').open)ghRender();}
+function ghRender(){const sum=$('ghSum'),list=$('ghList');if(!sum||!list)return;
+  if(!gh.length){sum.textContent='Nenhum ainda.';list.innerHTML='';return;}
+  let coins=0;const by={};gh.forEach(r=>{coins+=r.c*r.n;by[r.g]=(by[r.g]||0)+r.n;});
+  const top=Object.keys(by).sort((a,b)=>by[b]-by[a]).slice(0,5).map(k=>ghEsc(k)+' x'+by[k]).join(', ');
+  sum.innerHTML='<b>'+gh.length+'</b> envios · <b>'+coins+'</b> moedas<br>'+top;
+  list.innerHTML=gh.slice(-200).reverse().map(r=>{const dt=new Date(r.t);return dt.toLocaleDateString('pt-BR')+' '+dt.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' · '+ghEsc(r.u)+' · '+ghEsc(r.g)+' x'+r.n+' ('+(r.c*r.n)+' moedas)'+(r.l?' · @'+ghEsc(r.l):'');}).join('<br>');}
+function ghUI(){const b=$('ghBox');if(!b)return;b.addEventListener('toggle',()=>{if(b.open)ghRender();});
+  $('ghCsv').onclick=()=>{const rows=[['data','hora','live','quem','presente','qtd','moedas']].concat(gh.map(r=>{const dt=new Date(r.t);return[dt.toLocaleDateString('pt-BR'),dt.toLocaleTimeString('pt-BR'),r.l,r.u,r.g,r.n,r.c*r.n];}));
+    const csv=rows.map(a=>a.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(';')).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download='presentes-trono.csv';document.body.appendChild(a);a.click();a.remove();};
+  $('ghClear').onclick=()=>{if(confirm('Apagar todo o histórico de presentes?')){gh=[];try{localStorage.removeItem(GH_KEY);}catch(e){}ghRender();}};}
+function bindUI(){try{ghUI();}catch(e){}
   const sv=JSON.parse(localStorage.getItem('trono-cfg')||'{}');if(sv.u)$('u').value=sv.u;if(sv.k)$('k').value=sv.k;
   $('go').onclick=()=>{unlock();fs();wake();const u=$('u').value.trim().replace(/^@/,''),k=$('k').value.trim();
     if(!u||!k){setStatus('Preencha o @ e a chave do Euler');return;}localStorage.setItem('trono-cfg',JSON.stringify({u,k}));connect(u,k);closeCfg();};
